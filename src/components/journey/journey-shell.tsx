@@ -63,11 +63,15 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
   });
   const step = guide.step;
   const [blocked, setBlocked] = useState(false);
+  /** `${step}:${status}` of the last failed 重新定位 press, so the copy can say it failed. */
+  const [relocateFailedFor, setRelocateFailedFor] = useState<string | null>(null);
   const [portraitFailed, setPortraitFailed] = useState(false);
   const [compact, setCompact] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const target = useTarget(step?.target ?? null, 5000);
+  // A found anchor makes any earlier "still cannot find it" answer stale by definition.
+  const relocateFailed = Boolean(relocateFailedFor) && relocateFailedFor === `${step?.id ?? ""}:${target.status}` && target.status !== "found";
   const policy = step?.policy ?? "guided";
   const teachingDirectory = step?.target === "course-directory";
   const visible = Boolean(step && guide.phase === "stepping" && !blocked && (!guide.directoryOpen || teachingDirectory));
@@ -242,6 +246,7 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
       canBack={guide.stepNumber > 1}
       canSkipStep={step.completion.type === "evidence"}
       unmetRequirement={guide.unmetRequirement}
+      relocateFailed={relocateFailed}
       reuseCompanion={reuse}
       onReuse={reuse ? () => void guide.reuseCompanion(reuse.id) : undefined}
       onPortraitFail={() => setPortraitFailed(true)}
@@ -251,7 +256,10 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
       onPause={() => void guide.pause()}
       onSkipCourse={() => void guide.skipCourse("skipped")}
       onDismiss={guide.dismiss}
-      onRelocate={target.resync}
+      onRelocate={() => {
+        const found = target.relocate();
+        setRelocateFailedFor(found ? null : `${step.id}:${target.status}`);
+      }}
       onExpand={() => setCollapsed(false)}
       onOpenDirectory={guide.openDirectory}
       onCapability={onCapability}

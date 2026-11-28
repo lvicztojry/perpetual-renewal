@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { JOURNEY_REVEAL_EVENT, type JourneyRevealRequest } from "@/lib/journey/events";
 
 export type TargetRect = { x: number; y: number; width: number; height: number };
 export type TargetState = {
@@ -78,13 +79,13 @@ export function useTarget(key: string | null, waitMs = 5000) {
     return () => { mounted.current = false; };
   }, []);
 
-  const sync = useCallback(() => {
-    if (!key) return;
+  const sync = useCallback((): TargetState["status"] => {
+    if (!key) return "missing";
     const { element, status } = resolveTarget(key);
     const rect = measure(element);
     const input = element ? { ...readInput(element), composing: composing.current } : EMPTY_INPUT;
+    const nextStatus: TargetState["status"] = element && rect ? "found" : status === "ambiguous" ? "ambiguous" : "missing";
     setState(current => {
-      const nextStatus: TargetState["status"] = element && rect ? "found" : status === "ambiguous" ? "ambiguous" : "missing";
       if (current.status === nextStatus && sameRect(current.rect, rect) &&
           current.element === element &&
           current.input.required === input.required && current.input.satisfied === input.satisfied && current.input.composing === input.composing) {
@@ -92,12 +93,49 @@ export function useTarget(key: string | null, waitMs = 5000) {
       }
       return { element, rect, status: nextStatus, input };
     });
+    return nextStatus;
   }, [key]);
 
   const schedule = useCallback(() => {
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => { frame.current = 0; sync(); });
   }, [sync]);
+
+  /**
+   * Ask the page that owns this anchor to make it visible, then measure.
+   *
+   * A missing anchor is often real layout rather than a bug: on a phone the chat pane
+   * and the contact list are exclusive, and a panel has to be opened before its fields
+   * exist. The page answers by rendering the region; the retries below only re-measure
+   * what it rendered, so this never loops on a target that genuinely does not exist.
+   */
+  const relocate = useCallback((): boolean => {
+    if (!key || typeof window === "undefined") return false;
+    const measureNow = () => {
+      const { element, status } = resolveTarget(key);
+      return Boolean(element && measure(element)) ? "found" as const : status === "ambiguous" ? "ambiguous" as const : "missing" as const;
+    };
+    const immediate = measureNow();
+    if (immediate === "found") { sync(); return true; }
+    window.dispatchEvent(new CustomEvent<JourneyRevealRequest>(JOURNEY_REVEAL_EVENT, { detail: { target: key } }));
+    // The page may reveal synchronously (a state flip) or after a layout pass.
+    void Promise.resolve().then(() => { if (mounted.current) sync(); });
+    for (const delay of [60, 180, 420]) {
+      window.setTimeout(() => { if (mounted.current) sync(); }, delay);
+    }
+    return measureNow() === "found";
+  }, [key, sync]);
+
+  // An anchor that exists but sits outside the visible region (a phone pane that is
+  // scrolled past, a long settings page) needs the scroll, not a new page state.
+  const scrollIntoView = useCallback(() => {
+    if (!key) return;
+    const { element } = resolveTarget(key);
+    if (!element) return;
+    const box = element.getBoundingClientRect();
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    if (box.top < 8 || box.bottom > viewportHeight - 8) element.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [key]);
 
   useEffect(() => {
     if (!key) return;
@@ -158,12 +196,7 @@ export function useTarget(key: string | null, waitMs = 5000) {
     window.visualViewport?.addEventListener("scroll", schedule);
 
     // Scroll the nearest scrollable ancestor only when the target is out of view.
-    const { element } = resolveTarget(key);
-    if (element) {
-      const box = element.getBoundingClientRect();
-      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      if (box.top < 8 || box.bottom > viewportHeight - 8) element.scrollIntoView({ block: "center", behavior: "instant" });
-    }
+    scrollIntoView();
 
     // One slow recheck settles the pending window; never polls after that.
     const settle = window.setTimeout(() => {
@@ -183,7 +216,7 @@ export function useTarget(key: string | null, waitMs = 5000) {
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
-  }, [key, schedule, waitMs]);
+  }, [key, schedule, scrollIntoView, waitMs]);
 
-  return { ...state, resync: sync } as TargetState & { resync: () => void };
+  return { ...state, resync: sync, relocate } as TargetState & { resync: () => TargetState["status"]; relocate: () => boolean };
 }

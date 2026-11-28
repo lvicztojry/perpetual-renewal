@@ -50,7 +50,7 @@ import styles from "./workspace-theme.module.css";
 import { RenewalEmblem } from "./renewal-emblem";
 import { StarterPackEntry } from "./starter-pack-entry";
 import { JourneyEntry } from "./journey-entry";
-import { reportJourneyEvidence } from "@/lib/journey/events";
+import { JOURNEY_REVEAL_EVENT, reportJourneyEvidence, type JourneyRevealRequest } from "@/lib/journey/events";
 import { MemoryLifecycleControls } from "./memory-lifecycle-controls";
 import { useForegroundPoll } from "./use-foreground-poll";
 import { useChatViewport, useFollowLatestOnResize } from "./use-chat-viewport";
@@ -797,6 +797,53 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     openInspector("create");
     setStatus("正在创建一段新的关系回响");
   }
+
+  useEffect(() => {
+    /**
+     * The guide cannot measure what layout does not render: on a phone the chat pane
+     * and the rail are exclusive. Reveal the region this step points at, then let the
+     * guide measure it. This only changes what is on screen — never a business write.
+     */
+    const reveal = (event: Event) => {
+      const target = (event as CustomEvent<JourneyRevealRequest>).detail?.target;
+      if (!target) return;
+      const conversationTargets = new Set([
+        "active-person", "chat-region", "chat-tools", "chat-composer", "chat-composer-form", "chat-input",
+        "chat-send", "chat-status", "chat-regenerate", "voice-input", "voice-read"
+      ]);
+      if (conversationTargets.has(target)) {
+        // The pane exists before the first person does; with nobody selected it shows
+        // "选择一位想见的人", which is still the region a reading step points at.
+        setIsMobileConversation(true);
+        return;
+      }
+      // The rail (contacts, entry links, "想见谁") is the other half of the phone layout.
+      if (["people-list", "create-person", "lanterns-entry", "journey-entry", "open-groups", "open-chat-import", "open-people"].includes(target)) {
+        setIsMobileConversation(false);
+        return;
+      }
+      if (target.startsWith("open-")) {
+        // The remaining tool buttons live in the chat pane's top bar.
+        setIsMobileConversation(true);
+        return;
+      }
+      // Panel fields only exist while the inspector is open in the matching mode.
+      // "person-submit" is shared by create and edit, so the open mode wins.
+      const panel = target === "person-submit"
+        ? (inspectorMode === "create" ? "create" : "edit")
+        : target.startsWith("person-") ? (activeCompanion ? "edit" : "create")
+        : target.startsWith("memory-list") ? "memories"
+        : target.startsWith("import-") ? "import"
+        : null;
+      if (panel) {
+        if (panel === "edit" && !activeCompanion) return;
+        if (inspectorMode !== panel) openInspector(panel);
+      }
+    };
+    window.addEventListener(JOURNEY_REVEAL_EVENT, reveal);
+    return () => window.removeEventListener(JOURNEY_REVEAL_EVENT, reveal);
+    // The listener reads the current mode and companion, so it must follow them.
+  }, [activeCompanion, inspectorMode]);
 
   useEffect(() => {
     const open = () => startCreateCompanion();

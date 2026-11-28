@@ -85,6 +85,8 @@ export type GuideBubbleProps = {
   unmetRequirement?: "companion" | "group" | null;
   /** Existing companion offered when the user already has one. */
   reuseCompanion?: { id: string; name: string } | null;
+  /** A 重新定位 press already failed for this step; the copy must say so. */
+  relocateFailed?: boolean;
   onConfirm: () => void;
   onBack: () => void;
   onSkipStep: () => void;
@@ -105,7 +107,7 @@ export type GuideBubbleProps = {
 export function GuideBubble(props: GuideBubbleProps) {
   const {
     step, stepNumber, stepTotal, target, policy, busy, error, notice, portraitFailed, compact, collapsed,
-    canBack, canSkipStep, unmetRequirement, reuseCompanion, onConfirm, onBack, onSkipStep, onPause,
+    canBack, canSkipStep, unmetRequirement, reuseCompanion, relocateFailed, onConfirm, onBack, onSkipStep, onPause,
     onSkipCourse, onDismiss, onRelocate, onExpand, onOpenDirectory, onCapability, capabilityLabel,
     onReuse, host
   } = props;
@@ -208,7 +210,9 @@ export function GuideBubble(props: GuideBubbleProps) {
             <div className={styles.recovery}>
               <p>{unmetRequirement === "companion" ? "眼下还没有可以对话的人物，这一步指不到东西。"
                 : unmetRequirement === "group" ? "眼下还没有可以围坐的群聊，这一步指不到东西。"
-                : target.status === "ambiguous" ? "这一步的目标不止一个，我先不指错位置。" : "还没找到这一步的位置。"}</p>
+                : target.status === "ambiguous" ? "这一步的目标不止一个，我先不指错位置。"
+                : relocateFailed ? "这一步要指的地方现在还不在这页上。可以先去做眼前要做的，或者回目录挑一段。"
+                : "还没找到这一步的位置。"}</p>
               <div className={styles.actions}>
                 {missing ? <button type="button" onClick={onRelocate} data-guide-focus>重新定位</button> : null}
                 {onReuse && reuseCompanion ? <button type="button" onClick={onReuse} data-guide-focus>{`用现有人物：${reuseCompanion.name}`}</button> : null}

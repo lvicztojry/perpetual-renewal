@@ -134,6 +134,23 @@ try {
   await expect(card).toHaveAttribute("data-step-id", "arrival-people");
   assert.equal((await journey(page)).journey.step, "arrival");
 
+  // This browser runs at phone width, where the chat pane and the contact rail are never
+  // both rendered. 重新定位 has to ask the page to show the pane; measuring alone finds
+  // nothing and the user sees a dead button.
+  await card.getByRole("button", { name: "知道了", exact: true }).click();
+  await expect(card).toHaveAttribute("data-step-id", "arrival-chat");
+  const relocate = card.getByRole("button", { name: "重新定位", exact: true });
+  await expect(relocate).toBeVisible();
+  assert.equal(await page.locator('[class*="pulse"]').count(), 0, "the chat pane is not rendered yet");
+  await relocate.click();
+  await expect(page.locator('[class*="pulse"]')).toHaveCount(1);
+  await expect(relocate).toHaveCount(0);
+  assert(await page.evaluate(() => Boolean(document.querySelector(".is-mobile-conversation"))), "重新定位 reveals the chat pane on a phone");
+  // Rewind once so the pause checkpoint below is the same step as before: rewinding is
+  // replay only, and it never undoes a business action.
+  await card.getByRole("button", { name: "返回上一步", exact: true }).click();
+  await expect(card).toHaveAttribute("data-step-id", "arrival-people");
+
   // Pausing keeps the checkpoint and never leaks the overlay.
   await card.getByRole("button", { name: "暂歇", exact: true }).click();
   await expect(card).toBeHidden();

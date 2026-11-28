@@ -35,6 +35,21 @@ export function reportJourneyEvidence(detail: JourneyEvidence): void {
 /** Page adapters register their `data-guide` presence here instead of the guide querying the DOM. */
 export const JOURNEY_PAGE_EVENT = "renewal:journey-page";
 
+/**
+ * "Reveal this anchor" request from the guide to the page that owns it.
+ *
+ * On a phone the chat pane and the contact list are never on screen together, and a
+ * panel has to be opened before its fields exist. The guide can only measure what is
+ * rendered, so it asks the page to show the region; the page decides how, and nothing
+ * here writes business data.
+ */
+export const JOURNEY_REVEAL_EVENT = "renewal:journey-reveal";
+
+export interface JourneyRevealRequest {
+  /** The `data-guide` key the current step points at. */
+  target: string;
+}
+
 export interface JourneyPageState {
   path: string;
   ready: boolean;
