@@ -359,6 +359,26 @@ await test("simultaneous requests accept one revision; a stale retry cannot rewi
   assert.equal(results.find(r => r.status === "rejected").reason.status, 409);
 });
 
+await test("confirming a step that already advanced is a stale receipt (409), not bad input (400)", async () => {
+  markNewJourneyAccount("mona");
+  await post("mona", "course-start", { courseId: "main", mode: "first" });
+  const advanced = await post("mona", "course-confirm", { courseId: "main", stepId: "awakening-greet" });
+  assert.equal(advanced.journey.activeCourse?.stepId, "awakening-answer");
+  const revision = advanced.journey.revision;
+  // Two quick presses: the second still names the step the press was prepared for.
+  await assert.rejects(
+    () => post("mona", "course-confirm", { courseId: "main", stepId: "awakening-greet" }),
+    (error) => error.status === 409 && /已经过去/.test(error.message)
+  );
+  assert.equal((await current("mona")).revision, revision, "a stale receipt never writes");
+  // A step from the same course that was never active is a different answer, but still
+  // a progress conflict the client can reconcile, not a malformed request.
+  await fails(() => post("mona", "course-confirm", { courseId: "main", stepId: "creation-name" }), 409);
+  // A course that does not exist stays a parameter error.
+  await fails(() => post("mona", "course-confirm", { courseId: "nope", stepId: "creation-name" }), 400);
+  await fails(() => post("mona", "course-confirm", { courseId: "people", stepId: "people-switch" }), 400);
+});
+
 /* ------------------------------ native snapshots ------------------------------ */
 await test("native snapshots isolate accounts, restore v2 progress and keep old vaults legacy", async () => {
   const saved = codec.emptyState("alice");

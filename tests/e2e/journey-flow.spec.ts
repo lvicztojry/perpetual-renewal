@@ -83,12 +83,19 @@ test("course endpoints reject unknown courses, steps and forged evidence", async
   expect((await post({ action: "course-confirm", courseId: "main", stepId: "no-such-step" })).status()).toBe(400);
   expect((await post({ action: "course-confirm", courseId: "main", stepId: "awakening-greet", unknown: 1 })).status()).toBe(400);
   expect((await read(request)).journey.revision).toBe(initial.journey.revision);
-  // A confirmation for a step that is not the active one is refused.
+  // A confirmation for a step that is not the active one is refused. It names a real step
+  // of the running course, so it is a progress conflict the client can reconcile (409),
+  // not a malformed request; an unknown course stays a parameter error (400).
   const started = await act(request, { action: "course-start", courseId: "main", mode: "first", expectedRevision: initial.journey.revision });
   expect((await request.post("/api/me/journey", {
     headers: { origin: origins.get(request)! },
-    data: { action: "course-confirm", courseId: "main", stepId: "creation-submit", evidence: "companion-created", expectedRevision: started.journey.revision }
+    data: { action: "course-confirm", courseId: "main", stepId: "awakening-greet", evidence: "companion-created", expectedRevision: started.journey.revision }
   })).status()).toBe(400);
+  expect((await request.post("/api/me/journey", {
+    headers: { origin: origins.get(request)! },
+    data: { action: "course-confirm", courseId: "main", stepId: "creation-submit", expectedRevision: started.journey.revision }
+  })).status()).toBe(409);
+  expect((await read(request)).journey.activeCourse?.stepId).toBe("awakening-greet");
 });
 
 test("a new account is invited in, walks the main line, creates a person, chats, enters a dream and finishes", async ({ page }) => {
@@ -193,10 +200,14 @@ test("a new account is invited in, walks the main line, creates a person, chats,
   // Creation runs through the real entry, the real form and the real POST.
   await page.locator('[data-guide="create-person"]').click();
   await expect.poll(async () => (await read(page.request)).journey.activeCourse?.stepId).toBe("creation-kind");
-  // The relationship type is a real choice in the real form.
+  // The relationship type is a real choice in the real form, and the form opens on a
+  // preset, so the step must be passable without changing a default. Clicking a card
+  // advances by itself (a confirm `action` step), so only press when it did not.
   await expect(card).toHaveAttribute("data-step-id", "creation-kind");
   await page.getByRole("button", { name: /朋友/ }).first().click();
-  await card.getByRole("button", { name: "写好了", exact: true }).click();
+  if (await card.getByRole("button", { name: "继续", exact: true }).isVisible().catch(() => false)) {
+    await card.getByRole("button", { name: "继续", exact: true }).click();
+  }
   await expect(card).toHaveAttribute("data-step-id", "creation-name");
   const name = `归灯${crypto.randomUUID().slice(0, 8)}`;
   await page.getByLabel("名字", { exact: true }).fill(name);

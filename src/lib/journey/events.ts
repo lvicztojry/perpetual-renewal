@@ -48,6 +48,8 @@ export const JOURNEY_REVEAL_EVENT = "renewal:journey-reveal";
 export interface JourneyRevealRequest {
   /** The `data-guide` key the current step points at. */
   target: string;
+  /** The step asking, so the page can tell "create a person" from "edit one". */
+  stepId?: string;
 }
 
 export interface JourneyPageState {

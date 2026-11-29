@@ -151,6 +151,16 @@ try {
   await card.getByRole("button", { name: "返回上一步", exact: true }).click();
   await expect(card).toHaveAttribute("data-step-id", "arrival-people");
 
+  // A press that arrives after the step already moved must not surface as a parameter
+  // error: it is the same progress moving, so the guide reconnects and carries on.
+  const beforeDouble = await journey(page);
+  const revision = beforeDouble.journey.revision;
+  const stale = await api(page, "/api/me/journey", "POST", {
+    action: "course-confirm", courseId: "main", stepId: "awakening-greet", expectedRevision: revision
+  });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.journey.activeCourse.stepId, "arrival-people", "a stale receipt changes nothing");
+
   // Pausing keeps the checkpoint and never leaks the overlay.
   await card.getByRole("button", { name: "暂歇", exact: true }).click();
   await expect(card).toBeHidden();

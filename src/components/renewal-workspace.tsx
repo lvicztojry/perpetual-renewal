@@ -807,6 +807,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     const reveal = (event: Event) => {
       const target = (event as CustomEvent<JourneyRevealRequest>).detail?.target;
       if (!target) return;
+      const stepId = (event as CustomEvent<JourneyRevealRequest>).detail?.stepId ?? "";
       const conversationTargets = new Set([
         "active-person", "chat-region", "chat-tools", "chat-composer", "chat-composer-form", "chat-input",
         "chat-send", "chat-status", "chat-regenerate", "voice-input", "voice-read"
@@ -828,15 +829,17 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         return;
       }
       // Panel fields only exist while the inspector is open in the matching mode.
-      // "person-submit" is shared by create and edit, so the open mode wins.
-      const panel = target === "person-submit"
-        ? (inspectorMode === "create" ? "create" : "edit")
-        : target.startsWith("person-") ? (activeCompanion ? "edit" : "create")
+      // The step decides create vs edit: after a person exists, "person-*" would
+      // otherwise open the edit form on the main line's creation steps.
+      const panel = target === "person-submit" || target.startsWith("person-")
+        ? (stepId.startsWith("creation-") ? "create" : "edit")
         : target.startsWith("memory-list") ? "memories"
         : target.startsWith("import-") ? "import"
         : null;
       if (panel) {
+        // Without a person there is nothing to edit, so edit cannot be revealed.
         if (panel === "edit" && !activeCompanion) return;
+        // Never re-open the same panel: that would drop what the user already typed.
         if (inspectorMode !== panel) openInspector(panel);
       }
     };

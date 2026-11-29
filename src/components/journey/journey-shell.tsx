@@ -69,7 +69,7 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
   const [compact, setCompact] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const target = useTarget(step?.target ?? null, 5000);
+  const target = useTarget(step?.target ?? null, 5000, step?.id);
   // A found anchor makes any earlier "still cannot find it" answer stale by definition.
   const relocateFailed = Boolean(relocateFailedFor) && relocateFailedFor === `${step?.id ?? ""}:${target.status}` && target.status !== "found";
   const policy = step?.policy ?? "guided";

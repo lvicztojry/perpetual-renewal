@@ -165,8 +165,13 @@ export function useGuideController({ userId, pageBranch, hasCompanion, hasGroup 
         }
         if (response.status === 409) {
           const refreshed = await load();
-          const retryable = payload.action === "course-confirm" || payload.action === "course-skip-step";
-          if (retryable && !retried && refreshed?.userId === previous.userId && live.current) return run(true);
+          const wasProgress = payload.action === "course-confirm" || payload.action === "course-skip-step"
+            || payload.action === "course-rewind";
+          // A confirm for a step that already advanced is the same progress moving, not a
+          // conflict with another writer, so the caller simply carries on from the new step.
+          const stepMoved = wasProgress && refreshed?.journey.activeCourse?.stepId !== payload.stepId;
+          if (stepMoved && refreshed?.userId === previous.userId && live.current) return refreshed;
+          if (wasProgress && !retried && refreshed?.userId === previous.userId && live.current) return run(true);
           setError("灯下的进度已有新的一页。已为你重新接上，请再确认一次。");
           return null;
         }

@@ -68,7 +68,7 @@ const sameRect = (a: TargetRect | null, b: TargetRect | null) =>
  * Track one anchor. Measurement is coalesced into one rAF per burst; observers are
  * scoped to the target and its scroll containers, never to the whole document style.
  */
-export function useTarget(key: string | null, waitMs = 5000) {
+export function useTarget(key: string | null, waitMs = 5000, stepId?: string) {
   const [state, setState] = useState<TargetState>({ element: null, rect: null, status: "pending", input: EMPTY_INPUT });
   const frame = useRef(0);
   const composing = useRef(false);
@@ -117,14 +117,14 @@ export function useTarget(key: string | null, waitMs = 5000) {
     };
     const immediate = measureNow();
     if (immediate === "found") { sync(); return true; }
-    window.dispatchEvent(new CustomEvent<JourneyRevealRequest>(JOURNEY_REVEAL_EVENT, { detail: { target: key } }));
+    window.dispatchEvent(new CustomEvent<JourneyRevealRequest>(JOURNEY_REVEAL_EVENT, stepId ? { detail: { target: key, stepId } } : { detail: { target: key } }));
     // The page may reveal synchronously (a state flip) or after a layout pass.
     void Promise.resolve().then(() => { if (mounted.current) sync(); });
     for (const delay of [60, 180, 420]) {
       window.setTimeout(() => { if (mounted.current) sync(); }, delay);
     }
     return measureNow() === "found";
-  }, [key, sync]);
+  }, [key, stepId, sync]);
 
   // An anchor that exists but sits outside the visible region (a phone pane that is
   // scrolled past, a long settings page) needs the scroll, not a new page state.

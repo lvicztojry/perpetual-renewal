@@ -193,7 +193,11 @@ export function transition(state: JourneyStateV2, v: JourneyInput, now = new Dat
 
   if (v.action === "course-confirm" || v.action === "course-skip-step") {
     const active = next.activeCourse;
-    if (!active || active.id !== v.courseId || active.stepId !== v.stepId) throw invalid();
+    if (!active || active.id !== v.courseId) throw invalid();
+    // A step that already moved on is a stale receipt, not bad input: the caller's
+    // request was valid when it left, and two quick presses must not surface as a
+    // parameter error the user cannot act on.
+    if (active.stepId !== v.stepId) throw new JourneyError(409, "这一步已经过去了。", { userId: "", journey: state });
     const course = getCourse(active.id)!;
     const step = resolveStep(course, active.stepId)!;
     const skip = v.action === "course-skip-step";

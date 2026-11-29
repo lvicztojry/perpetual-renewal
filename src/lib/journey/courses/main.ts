@@ -100,9 +100,11 @@ export const mainCourse: CourseDefinition = {
       completion: { type: "confirm" }, next: "creation-kind"
     }),
     step({
-      id: "creation-kind", kind: "input", chapter: "creation", target: "person-kind",
+      id: "creation-kind", kind: "action", chapter: "creation", target: "person-kind",
       dialogue: ["你们之间的关系，由你来定义。"],
-      instruction: "选择一种关系类型，或保留自定义。",
+      // The form opens on a preset, so the step teaches where the choice lives; it must
+      // not gate on a "written" state the user can satisfy only by changing a default.
+      instruction: "选定一种关系类型，或保留默认，然后点「继续」。",
       completion: { type: "confirm" }, next: "creation-name"
     }),
     step({
