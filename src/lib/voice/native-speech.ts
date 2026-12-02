@@ -176,7 +176,13 @@ export function speakNativeText(
   }, "speech_cancel_speech", (value) => {
     return (value as { ok?: boolean } | null)?.ok === true ? { ok: true } :
       failure(value, "设备朗读没有完成，可以稍后再试。");
-  }, options);
+  }, {
+    ...options,
+    // Match Android's length/rate budget (30s–30min), plus IPC/engine startup slack.
+    // Recognition retains its independent 60s default.
+    timeoutMs: Number.isFinite(options.timeoutMs) && options.timeoutMs! > 0 ? options.timeoutMs :
+      Math.min(1_800_000, Math.max(30_000, Math.floor(text.trim().length * 600 / rate))) + 30_000
+  });
   return { stop: handle.cancel, done: handle.done };
 }
 export function describeNativeSpeechError(result: NativeSpeechResult | NativeTtsResult) {

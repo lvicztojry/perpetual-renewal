@@ -9,6 +9,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { cleanupPrismaSceneMember, lockSceneUser } from "@/lib/scenes/repository";
 import { applyPrismaMemoryChange } from "@/lib/memory/lifecycle-prisma";
 import { updateRelationshipRecordAfterMessage } from "./relationship-state-adapter";
 
@@ -180,20 +181,15 @@ export class PrismaRenewalRepository implements RenewalRepository {
   }
 
   async deleteCompanion(userId: string, companionId: string) {
-    await ensureUser(userId);
-
-    const existing = await prisma.companion.findFirst({
-      where: { id: companionId, userId },
-      select: { id: true }
+    return prisma.$transaction(async tx => {
+      // Same user lock/order as scene mutations, including model results and memories.
+      await lockSceneUser(tx,userId);
+      const existing = await tx.companion.findFirst({ where: { id:companionId,userId }, select:{ id:true } });
+      if (!existing) return false;
+      await cleanupPrismaSceneMember(tx,userId,companionId);
+      await tx.companion.delete({ where:{ id:companionId } });
+      return true;
     });
-
-    if (!existing) return false;
-
-    await prisma.companion.delete({
-      where: { id: companionId }
-    });
-
-    return true;
   }
 
   async getConversation(userId: string, conversationId: string) {

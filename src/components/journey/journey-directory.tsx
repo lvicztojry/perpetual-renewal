@@ -19,7 +19,7 @@ function statusOf(progress: CourseProgress | undefined) {
 /** The lamp-lit path list: keep walking, look at this place, every road, replay the story. */
 export function JourneyDirectory({ guide, context, forceOpen = false }: {
   guide: GuideController;
-  context: { companionId?: string; groupId?: string; pageCourse?: string };
+  context: { companionId?: string; groupId?: string; sceneId?: string; pageCourse?: string };
   /** A step that walks her through the list itself shows it without a click. */
   forceOpen?: boolean;
 }) {
@@ -28,11 +28,14 @@ export function JourneyDirectory({ guide, context, forceOpen = false }: {
   const [busy, setBusy] = useState(false);
   const journey = guide.journey;
   const active = journey?.activeCourse ?? null;
-  const courses = useMemo(() => ["main", "people", "chat", "memory", "material-import", "chat-character", "dream", "groups", "group-memory", "voice", "proactive", "model", "preferences", "account-data"].map(getCourse).filter(Boolean), []);
+  const courses = useMemo(() => ["main", "people", "chat", "memory", "material-import", "chat-character", "dream", "groups", "group-memory", "voice", "proactive", "model", "preferences", "account-data", "scenes"].map(getCourse).filter(Boolean), []);
 
   const start = useCallback(async (courseId: string, mode?: "first" | "review") => {
     setBusy(true);
-    try { await guide.start(courseId, { mode, context }); } finally { setBusy(false); }
+    try {
+      const { companionId, groupId, sceneId } = context;
+      await guide.start(courseId, { mode, context: { companionId, groupId, sceneId } });
+    } finally { setBusy(false); }
   }, [guide, context]);
 
   useEffect(() => {
@@ -75,6 +78,7 @@ export function JourneyDirectory({ guide, context, forceOpen = false }: {
           if (!course) return null;
           const progress = journey?.courses[course.id];
           const result = progress?.result;
+          const finished = Boolean(result && result !== "deferred");
           const isMain = course.id === "main";
           return <Fragment key={course.id}>
             {course.id === "people" ? <li className={styles.groupTitle} aria-hidden="true">支线</li> : null}
@@ -87,8 +91,12 @@ export function JourneyDirectory({ guide, context, forceOpen = false }: {
               <p className={styles.prerequisite}>{course.prerequisite}</p>
               <p className={styles.hint}>{course.fallbackCopy}</p>
               <div className={styles.itemActions}>
-                <button type="button" disabled={busy || active?.id === course.id} onClick={() => void start(course.id, result ? "review" : "first")}>
-                  {result ? "重看" : progress?.checkpoint ? "继续" : "开始"}
+                {course.id === "scenes" ? <>
+                  <button type="button" disabled={busy} onClick={() => void start("people")}>先学人物</button>
+                  <button type="button" disabled={busy} onClick={() => void start("model")}>相处前配置模型</button>
+                </> : null}
+                <button type="button" disabled={busy || active?.id === course.id} onClick={() => void start(course.id, finished ? "review" : "first")}>
+                  {finished ? "重看" : progress?.checkpoint ? "继续" : "开始"}
                 </button>
                 {result ? <span className={styles.hint}>上次：{resultLabels[result]}{progress?.reused ? " · 用了现有人物" : ""}{progress?.milestones.length ? ` · 已完成 ${progress.milestones.length} 步` : ""}</span> : null}
               </div>

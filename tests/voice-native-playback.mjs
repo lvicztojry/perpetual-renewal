@@ -17,7 +17,7 @@ function deferred() {
 }
 function setup(fakeInvoke, { android = true, tauri = true } = {}) {
   const calls = [], timers = new Map();
-  let timerId = 0;
+  let timerId = 0, now = 0;
   const internals = {
     invoke(command, args) {
       assert.equal(this, internals, "bridge receiver preserved");
@@ -31,13 +31,22 @@ function setup(fakeInvoke, { android = true, tauri = true } = {}) {
   };
   const sandbox = {
     exports: {}, window: scope,
-    setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
+    setTimeout(fn, delay) { timers.set(++timerId, { fn, at: now + delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
     require(name) { throw Error(`No imports allowed: ${name}`); }
   };
   vm.runInNewContext(compiled, sandbox);
   return { ...sandbox.exports, scope, calls, timers,
-    timeout() { for (const fn of [...timers.values()]) fn(); }
+    timeout() { for (const { fn } of [...timers.values()]) fn(); },
+    advance(ms) {
+      const target = now + ms;
+      while (true) {
+        const due = [...timers.entries()].filter(([, timer]) => timer.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        now = due[1].at; timers.delete(due[0]); due[1].fn();
+      }
+      now = target;
+    }
   };
 }
 function commands(env) { return env.calls.map((call) => call.command.slice(prefix.length)); }
@@ -156,6 +165,40 @@ for (const tts of [false, true]) {
   stop.reject({ errorType: "denied" }); await tick();
   assert.equal(env.calls.length, count);
   current.cancel(); await current.done;
+}
+// Actual elapsed deadlines: short/long text, slow/fast rate, and the bounded maximum.
+for (const [length, rate, deadline] of [[1, 1, 60_000], [200, 1, 150_000], [200, 0.5, 270_000], [200, 2, 90_000], [100_000, 0.5, 1_830_000]]) {
+  const pending = deferred();
+  const env = setup(command => command === "speech_speak" ? pending.promise : Promise.resolve({}));
+  let ends = 0, settled = false;
+  const handle = env.speakNativeText("字".repeat(length), { rate, onEnd() { ends++; } });
+  void handle.done.then(() => { settled = true; });
+  await tick(); env.advance(deadline - 1); await tick();
+  assert.equal(settled, false, `playback survives until ${deadline}ms`);
+  assert.deepEqual(commands(env), ["speech_speak"]);
+  env.advance(1); assert.equal((await handle.done).errorType, "timeout");
+  pending.resolve({ ok: true }); await tick(); handle.stop();
+  assert.equal(ends, 1); assert.equal(env.timers.size, 0);
+  assert.deepEqual(commands(env), ["speech_speak", "speech_cancel_speech"]);
+}
+// Completion just before the deadline clears the timer and cannot cancel newer audio.
+{
+  const pending = deferred();
+  const env = setup(command => command === "speech_speak" ? pending.promise : Promise.resolve({}));
+  const handle = env.speakNativeText("字".repeat(200)); await tick();
+  env.advance(149_999); pending.resolve({ ok: true });
+  assert.equal((await handle.done).ok, true);
+  await env.speakNativeText("新的朗读").done;
+  env.advance(1_830_000);
+  assert.deepEqual(commands(env), ["speech_speak", "speech_speak"]);
+}
+// Recognition retains its exact 60-second deadline.
+{
+  const env = setup(() => new Promise(() => {}));
+  const handle = env.startNativeSpeech(); await tick();
+  env.advance(59_999); assert.deepEqual(commands(env), ["speech_recognize"]);
+  env.advance(1); assert.equal((await handle.done).errorType, "timeout");
+  assert.deepEqual(commands(env), ["speech_recognize", "speech_cancel"]);
 }
 // Full IPC names in Rust, build ACL and default grants must agree.
 {

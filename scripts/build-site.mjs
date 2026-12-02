@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 /**
  * 生成项目介绍站（静态）到 site/dist/。
  * 数据来源：site/site.json（站点与下载配置）、src/lib/release-notes.json（版本记录）、
- * native/package.json（当前原生版本号）。站点与客户端公告共用同一份版本记录。
+ * native/package.json（源码版本校验）。站点与客户端共用版本记录，站点仅展示公开下载版本及更早记录。
  *
  * 运行：npm run site:build（--serve 时只构建不启动服务器）
  */
@@ -18,12 +18,17 @@ const outDir = join(siteRoot, "dist");
 const readJson = path => JSON.parse(readFileSync(join(root, path), "utf8"));
 
 const config = readJson("site/site.json");
-const releases = readJson("src/lib/release-notes.json");
-const nativeVersion = readJson("native/package.json").version;
+const allReleases = readJson("src/lib/release-notes.json");
+const sourceVersion = readJson("native/package.json").version;
+// Public downloads keep their real version while a newer source build is tested.
+const nativeVersion = config.version;
+const publishedReleaseIndex = allReleases.findIndex(item => item.version === nativeVersion);
+const releases = publishedReleaseIndex < 0 ? [] : allReleases.slice(publishedReleaseIndex);
 
 assert(releases.length > 0, "release-notes.json 至少需要一条记录");
-assert.equal(releases[0].version, nativeVersion, "站点版本必须与 native/package.json 一致，先补齐当前版本的公告");
-assert(config.version === nativeVersion, "site/site.json 的 version 需要与当前原生版本一致");
+assert.equal(allReleases[0].version, sourceVersion, "源码版本须有对应客户端公告");
+assert(allReleases.some(release => release.version === nativeVersion), "公开下载版本须有对应的历史版本记录");
+assert.equal(releases[0].version, nativeVersion, "介绍站仅展示已配置公开版本及其历史记录");
 
 const esc = value =>
   String(value)

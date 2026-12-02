@@ -12,6 +12,7 @@ export type GuideCapability =
   | "open-dream"
   | "open-memory"
   | "open-import"
+  | "open-scenes"
   | "open-groups"
   | "open-settings"
   | "open-course-directory";
@@ -33,7 +34,10 @@ export type EvidenceKind =
   | "group-created"
   | "group-message-sent"
   | "memory-confirmed"
-  | "settings-saved";
+  | "settings-saved"
+  | "scene-created"
+  | "scene-turn"
+  | "scene-memory";
 
 export type StepCompletion =
   | { type: "confirm" }

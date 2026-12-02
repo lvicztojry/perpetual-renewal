@@ -15,6 +15,7 @@ import {
 } from "./types";
 import { updateRelationshipRecordAfterMessage } from "./relationship-state-adapter";
 import { applyMemoryChangeInStore, clearMemoryHistory } from "@/lib/memory/lifecycle";
+import { cleanupMemorySceneMember } from "@/lib/scenes/repository";
 
 type InMemoryStore = {
   companions: CompanionRecord[];
@@ -380,6 +381,7 @@ export class InMemoryRenewalRepository implements RenewalRepository {
     );
     if (!companion) return false;
     globalThis.renewalDreamStore?.delete(companionId);
+    cleanupMemorySceneMember(userId, companionId);
     clearMemoryHistory(userId, companionId);
 
     const conversationIds = new Set(

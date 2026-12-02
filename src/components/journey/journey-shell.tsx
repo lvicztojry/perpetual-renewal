@@ -12,12 +12,14 @@ import { useGuidedScope } from "./use-guided-scope";
 import { GuideBubble } from "./guide-bubble";
 import { JourneyDirectory } from "./journey-directory";
 import { JourneyInvite } from "./journey-invite";
+import { sceneCoursePath } from "./scene-course-adapter";
 import styles from "./journey-shell.module.css";
 
 const AUTH_PATH = /^\/(?:login|register|signup|sign-up|sign-in|auth|verify(?:-email)?|reset-password|forgot-password|recover(?:y)?)(?:\/|$)/;
 
 /** Which branch fits the current page, for “当前页面的支线” and the first-visit invite. */
 export function pageCourse(pathname: string): string | undefined {
+  if (/^\/scenes(?:\/|$)/.test(pathname)) return "scenes";
   if (pathname.startsWith("/groups")) return "groups";
   if (pathname.startsWith("/dream")) return "dream";
   if (pathname.startsWith("/settings")) return "preferences";
@@ -33,6 +35,7 @@ const capabilityLabels: Partial<Record<GuideCapability, string>> = {
   "open-dream": "打不开时，去入梦页",
   "open-memory": "打开人物资料",
   "open-import": "打开导入面板",
+  "open-scenes": "打开场景",
   "open-groups": "去打留灯会",
   "open-settings": "打开设置",
   "open-course-directory": "打开目录"
@@ -50,12 +53,15 @@ export function JourneyShell({ userId }: { userId?: string }) {
 
 function AccountGuide({ userId, pathname }: { userId?: string; pathname: string }) {
   const router = useRouter();
+  const routeSceneId = /^\/scenes\/([^/]+)$/.exec(pathname)?.[1];
+  const pageSceneId = routeSceneId ? decodeURIComponent(routeSceneId) : undefined;
   // Context flags decide whether a step's declared requirement is met on this page.
   const [context, setContext] = useState<{ companion?: { id: string; name: string }; companionKnown: boolean; group?: boolean; groupKnown: boolean }>({
     companionKnown: false, groupKnown: false
   });
   const guide = useGuideController({
     userId,
+    sceneId: pageSceneId,
     pageBranch: pageCourse(pathname),
     // Until the real resource list is read, the requirement is unknown — never "missing".
     hasCompanion: context.companionKnown ? context.companion !== undefined : undefined,
@@ -191,13 +197,15 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
     return () => window.removeEventListener(OPEN_JOURNEY_EVENT, open);
   }, [guide]);
 
-  const directory = <JourneyDirectory guide={guide} context={{ pageCourse: pageCourse(pathname) }} forceOpen={teachingDirectory} />;
+  const sceneId = guide.journey?.activeCourse?.context.sceneId ?? pageSceneId;
+  const directory = <JourneyDirectory guide={guide} context={{ pageCourse: pageCourse(pathname), sceneId }} forceOpen={teachingDirectory} />;
 
   // A capability only ever re-points the step; it never performs the business write.
   const capability = step?.capability;
   const onCapability = capability && capabilityLabels[capability]
     ? () => {
-      if (capability === "open-groups") router.push("/groups");
+      if (capability === "open-scenes") router.push(sceneCoursePath(sceneId));
+      else if (capability === "open-groups") router.push("/groups");
       else if (capability === "open-settings") router.push("/settings");
       else if (capability === "open-chat" || capability === "open-people") router.push("/");
       else if (capability === "open-dream" && context.companion) router.push(`/dream/${encodeURIComponent(context.companion.id)}`);

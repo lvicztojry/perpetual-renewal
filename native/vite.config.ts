@@ -6,7 +6,9 @@ export default defineConfig(({ mode }) => {
   const localEnv = loadEnv(mode, here("./"), "NATIVE_");
   const defaultLlm = process.env.NATIVE_BROWSER_TEST === "1" ? { provider: "compatible", apiKey: "", baseUrl: "", model: "" } : {
     provider: localEnv.NATIVE_DEFAULT_LLM_PROVIDER || "compatible",
-    apiKey: localEnv.NATIVE_DEFAULT_LLM_API_KEY || "",
+    // Installers use the user's encrypted vault; never compile a developer key
+    // into distributable JavaScript. Local development may still prefill it.
+    apiKey: mode === "development" ? localEnv.NATIVE_DEFAULT_LLM_API_KEY || "" : "",
     baseUrl: localEnv.NATIVE_DEFAULT_LLM_BASE_URL || "",
     model: localEnv.NATIVE_DEFAULT_LLM_MODEL || ""
   };

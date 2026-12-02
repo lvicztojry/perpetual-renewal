@@ -5,10 +5,13 @@ import { createPortal } from "react-dom";
 import type { CourseStep, InteractionPolicy } from "@/lib/journey/courses/types";
 import { chapterTitles } from "@/lib/journey/courses/main";
 import type { TargetRect, TargetState } from "./use-target";
+import { sceneGuideTarget } from "./scene-course-adapter";
 import styles from "./journey-guide.module.css";
 
 const GAP = 14;
 const EDGE = 12;
+const UNTARGETED: TargetState = { element: null, rect: null, status: "found",
+  input: { required: false, satisfied: true, composing: false } };
 const steps: Record<CourseStep["kind"], string> = {
   story: "听余念安说", read: "认一认这里", navigate: "去下一个地方",
   input: "写一点什么", action: "完成这一步", wait: "等一等", review: "核对一下"
@@ -106,7 +109,7 @@ export type GuideBubbleProps = {
 
 export function GuideBubble(props: GuideBubbleProps) {
   const {
-    step, stepNumber, stepTotal, target, policy, busy, error, notice, portraitFailed, compact, collapsed,
+    step, stepNumber, stepTotal, target: primaryTarget, policy, busy, error, notice, portraitFailed, compact, collapsed,
     canBack, canSkipStep, unmetRequirement, reuseCompanion, relocateFailed, onConfirm, onBack, onSkipStep, onPause,
     onSkipCourse, onDismiss, onRelocate, onExpand, onOpenDirectory, onCapability, capabilityLabel,
     onReuse, host
@@ -121,6 +124,8 @@ export function GuideBubble(props: GuideBubbleProps) {
   const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
   const [viewportSize, setViewportSize] = useState({ width: 1024, height: 768 });
   const [viewportVersion, setViewportVersion] = useState(0);
+  const target = step.target ? sceneGuideTarget(step.id, primaryTarget, host) : UNTARGETED;
+  const rectX = target.rect?.x, rectY = target.rect?.y, rectWidth = target.rect?.width, rectHeight = target.rect?.height;
   const rounded: "round" | "box" | "pill" = step.kind === "input" || step.kind === "review" ? "box" : "pill";
 
   // A resized window or an opened phone keyboard must re-place the card, not strand it.
@@ -131,10 +136,12 @@ export function GuideBubble(props: GuideBubbleProps) {
       frame = requestAnimationFrame(() => { frame = 0; setViewportVersion(value => value + 1); });
     };
     window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
     window.visualViewport?.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
       window.visualViewport?.removeEventListener("resize", schedule);
     };
   }, []);
@@ -148,9 +155,10 @@ export function GuideBubble(props: GuideBubbleProps) {
     card.style.maxHeight = `${limit}px`;
     setMaxHeight(limit);
     const box = { width: card.offsetWidth, height: Math.min(card.offsetHeight, limit) };
-    setPlacement({ ...placeCard(target.rect, box, viewport), width: box.width });
+    const rect = rectX === undefined ? null : { x: rectX, y: rectY!, width: rectWidth!, height: rectHeight! };
+    setPlacement({ ...placeCard(rect, box, viewport), width: box.width });
     setViewportSize(current => current.width === viewport.width && current.height === viewport.height ? current : viewport);
-  }, [target.rect, compact, collapsed, error, notice, viewportVersion]);
+  }, [rectX, rectY, rectWidth, rectHeight, compact, collapsed, error, notice, viewportVersion]);
 
   // Move focus only for guided steps and only when focus is outside the target.
   useEffect(() => {
@@ -248,6 +256,7 @@ export function GuideBubble(props: GuideBubbleProps) {
           )}
           <div className={styles.more}>
             {canBack ? <button type="button" onClick={onBack}>返回上一步</button> : null}
+            {canSkipStep && step.id.startsWith("scenes-") ? <button type="button" onClick={onConfirm} disabled={busy}>核验已完成操作</button> : null}
             {canSkipStep ? <button type="button" onClick={onSkipStep} disabled={busy}>跳过这一步</button> : null}
             <button type="button" onClick={onPause}>暂歇</button>
             <button type="button" onClick={onSkipCourse}>离开本段</button>

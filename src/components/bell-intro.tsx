@@ -7,13 +7,13 @@ import { BELL_VOLUME, createGiantBellSound } from "@/lib/audio/giant-bell";
 import { ABILITY_INTRO_EVENT, createAbilityIntroQueue, publishAbilityIntroState, type AbilityIntroRequest } from "@/lib/ability-events";
 import { ABILITY_CATALOG, isAbilityKind } from "@/lib/ability-catalog";
 
-const SESSION_KEY = "renewal:intro-seen:v1";
 const REPLAY_EVENT = "renewal:replay-intro";
 
-/** Serialize brand entry, meeting and dream entry without losing requests. */
+/** Only explicit ability events and manual demos open the bell; preserve their FIFO order. */
 export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
   const [phase, setPhase] = useState<"hidden" | "ready" | "playing">("hidden");
   const [request, setRequest] = useState<AbilityIntroRequest>({ kind: "renewal" });
+  const [demo, setDemo] = useState(false);
   const [run, setRun] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -28,7 +28,7 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
   const mutedRef = useRef(false);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const queueRef = useRef(createAbilityIntroQueue<{ request: AbilityIntroRequest; brand: boolean }>());
+  const queueRef = useRef(createAbilityIntroQueue<{ request: AbilityIntroRequest; demo: boolean }>());
 
   const stopAudio = useCallback(() => {
     const context = audioRef.current;
@@ -65,27 +65,25 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
     } catch { stopAudio(); setSilent(true); }
   }, [stopAudio]);
 
-  const startScene = useCallback((next: AbilityIntroRequest, brand: boolean) => {
+  const startScene = useCallback((next: AbilityIntroRequest, demo: boolean) => {
     publishAbilityIntroState(true);
     clearTimer();
     stopAudio();
     if (!dialogRef.current?.open) {
       returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
-    if (brand) {
-      try { sessionStorage.setItem(SESSION_KEY, "1"); } catch {}
-    }
     setRequest(next);
+    setDemo(demo);
     setRun((value) => value + 1);
     setSilent(false);
     if (next.autoPlay) startAudio(next);
     setPhase(next.autoPlay ? "playing" : "ready");
   }, [clearTimer, startAudio, stopAudio]);
 
-  const open = useCallback((next: AbilityIntroRequest = { kind: "renewal" }, brand = false) => {
-    const scene = queueRef.current.enqueue({ request: next, brand });
+  const open = useCallback((next: AbilityIntroRequest, demo = false) => {
+    const scene = queueRef.current.enqueue({ request: next, demo });
     setPendingCount(queueRef.current.pendingCount);
-    if (scene) startScene(scene.request, scene.brand);
+    if (scene) startScene(scene.request, scene.demo);
   }, [startScene]);
 
   const dismiss = useCallback(() => {
@@ -94,7 +92,7 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
     const next = queueRef.current.next();
     setPendingCount(queueRef.current.pendingCount);
     if (next) {
-      startScene(next.request, next.brand);
+      startScene(next.request, next.demo);
       return;
     }
     dialogRef.current?.close();
@@ -112,12 +110,7 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
     const updatePreference = () => setReducedMotion(preference.matches);
     updatePreference();
     preference.addEventListener("change", updatePreference);
-    const grace = window.setTimeout(() => {
-      try { if (sessionStorage.getItem(SESSION_KEY) === "1") return; } catch {}
-      open({ kind: "renewal" }, true);
-    }, 120);
     const replay = () => {
-      window.clearTimeout(grace);
       open({ kind: "renewal" }, true);
     };
     const ability = (event: Event) => {
@@ -125,7 +118,6 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
       if (!detail || typeof detail !== "object" || !("kind" in detail)) return;
       if (!isAbilityKind(detail.kind)) return;
       const value = detail as AbilityIntroRequest;
-      window.clearTimeout(grace);
       open({
         kind: value.kind,
         companionName: typeof value.companionName === "string" ? value.companionName : undefined,
@@ -136,7 +128,6 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
     window.addEventListener(REPLAY_EVENT, replay);
     window.addEventListener(ABILITY_INTRO_EVENT, ability);
     return () => {
-      window.clearTimeout(grace);
       clearTimer();
       preference.removeEventListener("change", updatePreference);
       window.removeEventListener(REPLAY_EVENT, replay);
@@ -204,12 +195,13 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
         className={styles.intro}
         data-phase={phase}
         data-ability={request.kind}
+        data-demo={demo}
         data-active={phase !== "hidden"}
         data-run={run}
         data-queue-length={pendingCount}
         data-short={request.short === true}
         data-reduced-motion={reducedMotion}
-        aria-label={`${ability.name}开场`}
+        aria-label={demo ? `${ability.name}演出示范` : `${ability.name}开场`}
         aria-describedby="renewal-intro-description"
         onCancel={(event) => { event.preventDefault(); dismiss(); }}
       >
@@ -238,6 +230,7 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
         <p className={styles.srOnly}>{caption}</p>
         <div className={styles.signature}>
           <h1 id="renewal-intro-title">{ability.name}</h1>
+          {demo && <p>演出示范</p>}
           <span className={styles.rule} aria-hidden="true">◆</span>
           <p id="renewal-intro-description">{ability.description}</p>
           {request.companionName && <span className={styles.companion}>{request.companionName}</span>}
@@ -248,7 +241,7 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
           <button type="button" onClick={dismiss} aria-label="跳过开场动画">跳过 <span aria-hidden="true">›</span></button>
         </div>
       </dialog>
-      {showReplay && phase === "hidden" && <button type="button" className={styles.replay} onClick={() => open({ kind: "renewal" }, true)}>重播开场</button>}
+      {showReplay && phase === "hidden" && <button type="button" className={styles.replay} onClick={() => open({ kind: "renewal" }, true)}>演出示范</button>}
     </>
   );
 }

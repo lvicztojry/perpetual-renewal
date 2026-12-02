@@ -13,6 +13,7 @@ import { getUserProfile } from "@/lib/users/profile";
 import { listDreamWorkspacesForExport } from "@/lib/dream/repository";
 import type { DreamState } from "@/lib/dream/types";
 import { listGroupsForExport } from "@/lib/groups/repository";
+import { listScenesForExport } from "@/lib/scenes/repository";
 import { readMemoryExportSnapshot } from "@/lib/memory/lifecycle-service";
 import { listMessageReadReceiptsForExport } from "@/lib/sync/read-receipts-service";
 import { JourneyService } from "@/lib/journey/service";
@@ -89,7 +90,7 @@ const sensitiveStringPatterns: Array<{ pattern: RegExp; replacement: string }> =
 
 export async function buildUserExportSnapshot(userId: string): Promise<UserExportSnapshot> {
   const repository = createRenewalRepository();
-  const [profile, credentialStatus, companions, modelUsagePage, safetyEventPage, dreamWorkspaces, groups, messageReadReceipts] = await Promise.all([
+  const [profile, credentialStatus, companions, modelUsagePage, safetyEventPage, dreamWorkspaces, groups, messageReadReceipts, scenes] = await Promise.all([
     getUserProfile(userId),
     getLlmCredentialStatus(userId),
     repository.listCompanions(userId),
@@ -97,7 +98,8 @@ export async function buildUserExportSnapshot(userId: string): Promise<UserExpor
     listSafetyEventsExportPage(userId, EXPORT_LIMIT),
     listDreamWorkspacesForExport(userId),
     listGroupsForExport(userId),
-    listMessageReadReceiptsForExport(userId)
+    listMessageReadReceiptsForExport(userId),
+    listScenesForExport(userId)
   ]);
   const modelUsageLogs = modelUsagePage.items;
   const safetyEvents = safetyEventPage.items;
@@ -146,6 +148,7 @@ export async function buildUserExportSnapshot(userId: string): Promise<UserExpor
     journey: { version: journey.version, step: journey.step, status: journey.status, companionId: journey.companionId, revision: journey.revision, courses: journey.courses },
     dreamWorkspaces: scrubSensitiveValue(dreamWorkspaces.map((row) => row.state)) as DreamState[],
     groups: scrubSensitiveValue(groups) as typeof groups,
+    scenes: scrubSensitiveValue(scenes) as typeof scenes,
     memoryRevisions: scrubSensitiveValue(memoryRevisions) as UserExportSnapshot["memoryRevisions"],
     messageReadReceipts: exportedReceipts,
     modelUsageLogs: scrubSensitiveValue(modelUsageLogs) as typeof modelUsageLogs,

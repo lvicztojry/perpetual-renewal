@@ -110,7 +110,7 @@ async function newCompanion(id, userId = "alice") {
 /* ------------------------------ static graph ------------------------------ */
 await test("course graph is closed, uniquely identified and every evidence step names a target", async () => {
   assert.deepEqual(plain(validateCourses(allCourses)), []);
-  assert.equal(allCourses.length, 14);
+  assert.equal(allCourses.length, 15);
   assert.equal(mainCourse.steps.at(-1)?.id, "complete-end");
   assert.equal(mainCourse.steps.at(-1)?.next, null);
   for (const course of allCourses) {
@@ -457,6 +457,7 @@ await test("account export/delete hooks preserve foreign journey and exclude sec
     "@/lib/users/profile": { getUserProfile: async userId => ({ id: userId }) },
     "@/lib/dream/repository": { listDreamWorkspacesForExport: async () => [], deleteDreamWorkspaces: async () => {} },
     "@/lib/groups/repository": { listGroupsForExport: async () => [], deleteGroupsForAccount: async () => {} },
+    "@/lib/scenes/repository": { listScenesForExport: async () => [], deleteMemoryScenesForAccount: () => {} },
     "@/lib/memory/lifecycle-service": { readMemoryExportSnapshot: async () => ({ memories: [], revisions: [] }) },
     "@/lib/memory/lifecycle": { clearMemoryHistory() {} },
     "@/lib/sync/read-receipts-core": { clearMessageReadReceipts() {} },

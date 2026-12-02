@@ -36,6 +36,8 @@ function rejectsMutation(change, pattern) {
   assert(validateDocumentationContract(changed).some(finding => pattern.test(finding)), String(pattern));
 }
 rejectsMutation(data => { data.versions.announcement = "0.0.0"; }, /Version drift/);
+rejectsMutation(data => { data.site.version = "0.0.0"; }, /Published download version/);
+rejectsMutation(data => { data.documents["docs/MVP_STATUS.md"] = data.documents["docs/MVP_STATUS.md"].replace(/^公开下载版本：`[^`]+`/m, "公开下载版本：`9.9.9`"); data.site.version = "9.9.9"; }, /cannot be ahead/);
 rejectsMutation(data => { data.documents["docs/MVP_STATUS.md"] = data.documents["docs/MVP_STATUS.md"].replace(/^应用版本：`[^`]+`/m, "应用版本：`0.0.0`"); }, /application version differs/);
 rejectsMutation(data => { data.documents["docs/TASKBOOK.md"] += "\n## 当前任务快照\n"; }, /duplicates the current task snapshot/);
 rejectsMutation(data => { data.documents["docs/MVP_STATUS.md"] += "\n## 当前任务快照\n"; }, /exactly one current task snapshot/);

@@ -5,6 +5,7 @@ import type { CourseDefinition, CourseStep } from "@/lib/journey/courses/types";
 import type { CourseProgress, JourneyResponse, JourneyStateV2 } from "@/lib/journey/types";
 import { JOURNEY_EVIDENCE_EVENT, type JourneyEvidence } from "@/lib/journey/events";
 import { getCourse } from "@/lib/journey/courses";
+import { readSceneCourseEvidence } from "./scene-course-adapter";
 
 const SUPPRESS_KEY = "renewal:journey-suppress:v2";
 const LEGACY_SUPPRESS_KEY = "renewal:journey-suppress:v1";
@@ -53,7 +54,7 @@ export type GuideController = {
   notice: string;
   dismissed: boolean;
   directoryOpen: boolean;
-  start: (courseId: string, options?: { mode?: "first" | "review"; context?: { companionId?: string; groupId?: string } }) => Promise<boolean>;
+  start: (courseId: string, options?: { mode?: "first" | "review"; context?: { companionId?: string; groupId?: string; sceneId?: string } }) => Promise<boolean>;
   confirm: () => Promise<boolean>;
   skipStep: () => Promise<boolean>;
   back: () => Promise<boolean>;
@@ -73,7 +74,8 @@ export type GuideController = {
  * Owns reading and writing journey progress for one account. Every POST carries the
  * revision it saw; an evidence step advances only after the matching business notice.
  */
-export function useGuideController({ userId, pageBranch, hasCompanion, hasGroup }: {
+export function useGuideController({ userId, pageBranch, hasCompanion, hasGroup, sceneId }: {
+  sceneId?: string;
   userId?: string;
   /** Branch that fits the current page, offered once when it has never been walked. */
   pageBranch?: string;
@@ -251,7 +253,7 @@ export function useGuideController({ userId, pageBranch, hasCompanion, hasGroup 
   const unmetRequirement = currentStep?.requires === "companion" && hasCompanion === false ? "companion"
     : currentStep?.requires === "group" && hasGroup === false ? "group" : null;
 
-  const start = useCallback(async (courseId: string, options?: { mode?: "first" | "review"; context?: { companionId?: string; groupId?: string } }) => {
+  const start = useCallback(async (courseId: string, options?: { mode?: "first" | "review"; context?: { companionId?: string; groupId?: string; sceneId?: string } }) => {
     const course = getCourse(courseId);
     if (!course) return false;
     if (record.current?.journey.activeCourse) {
@@ -279,9 +281,16 @@ export function useGuideController({ userId, pageBranch, hasCompanion, hasGroup 
     if (!current || !active || !course || !step) return false;
     // Evidence is kept per kind for this run, so a notice that landed a moment before
     // the step turned over still satisfies it. It never satisfies a later run.
-    const match = evidence.current.get(
+    let match = evidence.current.get(
       step.completion.type === "evidence" ? step.completion.kind : ""
     );
+    if (!match && course.id === "scenes" && step.completion.type === "evidence") {
+      const boundScene = active.context.sceneId ?? sceneId;
+      if (boundScene) {
+        try { match = await readSceneCourseEvidence(step.completion.kind, boundScene, current.userId, active.startedAt); }
+        catch { /* Keep retry, skip and pause available when the read fails. */ }
+      }
+    }
     if (step.completion.type === "evidence" && !match) {
       setError("还没看到可以确认的结果。请先完成页面上的操作。");
       return false;
@@ -289,14 +298,15 @@ export function useGuideController({ userId, pageBranch, hasCompanion, hasGroup 
     const next = await act(() => ({
       action: "course-confirm", courseId: course.id, stepId: step.id, runId: active.runId,
       ...(step.completion.type === "evidence"
-        ? { evidence: step.completion.kind, resourceId: match?.companionId ?? match?.groupId }
+        ? { evidence: step.completion.kind, resourceId: course.id === "scenes" ? match?.resourceId : match?.companionId ?? match?.groupId,
+            ...(match?.sceneId ? { context: { sceneId: match.sceneId } } : {}) }
         : {})
     }));
     if (!next) return false;
     if (step.completion.type === "evidence") evidence.current.delete(step.completion.kind);
     if (!next.journey.activeCourse) setPhase("hidden");
     return true;
-  }, [act]);
+  }, [act, sceneId]);
 
   // The evidence listener subscribes once; this ref keeps it on the latest confirm.
   const confirmRef = useRef(confirm);
@@ -308,8 +318,13 @@ export function useGuideController({ userId, pageBranch, hasCompanion, hasGroup 
       const detail = (event as CustomEvent<JourneyEvidence>).detail;
       if (!detail?.kind) return;
       if (userId !== undefined && detail.userId !== undefined && detail.userId !== userId) return;
-      evidence.current.set(detail.kind, detail);
       const active = record.current?.journey.activeCourse;
+      if (detail.kind.startsWith("scene-")) {
+        if (!active || active.id !== "scenes" || !detail.sceneId || !detail.resourceId
+          || detail.userId !== record.current?.userId) return;
+        if (detail.kind !== "scene-created" && active.context.sceneId && active.context.sceneId !== detail.sceneId) return;
+      }
+      evidence.current.set(detail.kind, detail);
       if (!active) return;
       const course = getCourse(active.id);
       const step = course?.steps.find(item => item.id === active.stepId);

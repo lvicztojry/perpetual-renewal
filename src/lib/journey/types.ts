@@ -10,12 +10,14 @@ export type ActiveCourse = {
   runId: string;
   stepId: string;
   mode: "first" | "review";
-  context: { companionId?: string; groupId?: string };
+  context: { companionId?: string; groupId?: string; sceneId?: string };
   /** Server timestamp of this run. Evidence must be newer than it. */
   startedAt: string;
 };
 
 export type CourseProgress = {
+  /** Optional resource binding retained when an independent course is paused. */
+  context?: ActiveCourse["context"];
   contentVersion: number;
   checkpoint: string | null;
   result?: CourseResult;
@@ -72,7 +74,7 @@ export type JourneyInput = {
   /** Evidence kind for `course-confirm: business` or an observe-compatible milestone. */
   evidence?: string;
   resourceId?: string;
-  context?: { companionId?: string; groupId?: string };
+  context?: { companionId?: string; groupId?: string; sceneId?: string };
   mode?: "first" | "review";
   contentVersion?: number;
   /** Result recorded when the user leaves/skips a course. */
@@ -161,12 +163,13 @@ function readActiveCourse(value: unknown): ActiveCourse | null | undefined {
   };
 }
 
-function readContext(value: unknown): { companionId?: string; groupId?: string } | null {
+function readContext(value: unknown): { companionId?: string; groupId?: string; sceneId?: string } | null {
   if (value === null || value === undefined) return {};
   if (!isObject(value)) return null;
-  const out: { companionId?: string; groupId?: string } = {};
+  const out: { companionId?: string; groupId?: string; sceneId?: string } = {};
   if (value.companionId !== undefined) { if (typeof value.companionId !== "string" || !value.companionId) return null; out.companionId = value.companionId; }
   if (value.groupId !== undefined) { if (typeof value.groupId !== "string" || !value.groupId) return null; out.groupId = value.groupId; }
+  if (value.sceneId !== undefined) { if (typeof value.sceneId !== "string" || !value.sceneId) return null; out.sceneId = value.sceneId; }
   return out;
 }
 
@@ -186,11 +189,14 @@ function readCourses(value: unknown): Record<string, CourseProgress> | null {
     }
     const milestones = readStringArray(raw.milestones);
     if (!milestones) return null;
+    const context = id !== "scenes" || raw.context === undefined ? undefined : readContext(raw.context);
+    if (context === null) return null;
     if (raw.reused !== undefined && typeof raw.reused !== "boolean") return null;
     out[id] = {
       contentVersion: raw.contentVersion as number,
       checkpoint,
       milestones,
+      ...(context ? { context } : {}),
       ...(result ? { result } : {}),
       ...(raw.reused === true ? { reused: true } : {})
     };

@@ -23,6 +23,8 @@ printRunMode();
 const baseServerEnv = {
   ...process.env,
   AUTH_MODE: process.env.E2E_AUTH_MODE ?? "local-email",
+  // A managed test server owns this origin; local .env may name another port.
+  AUTH_APP_URL: baseURL,
   SESSION_COOKIE_SECRET: e2eSessionCookieSecret,
   E2E_SESSION_COOKIE_SECRET: e2eSessionCookieSecret,
   NEXT_TELEMETRY_DISABLED: "1",

@@ -28,6 +28,7 @@ npm run e2e 默认由托管服务启动 mock/memory；E2E_BASE_URL 复用服务�
 | 消息/已读/并发 | npm run qa:sync；npm run qa:chat-delivery；tests/e2e/sync-flow.spec.ts 和 conversation-isolation.spec.ts |
 | 素材导入/人物提炼 | npm run qa:imports；npm run qa:character-import；tests/e2e/chat-character-import.spec.ts |
 | 入梦 | npm run qa:dream；tests/e2e/dream-flow.spec.ts |
+| 场景创造/共同经历 | npm run qa:scenes；npm run qa:scenes:native；tests/e2e/scenes-guide.spec.ts；逐个人物回应、重试、回顾记忆与账号隔离分别检查 |
 | 群聊/留灯会/复读 | npm run qa:groups；tests/e2e/group-flow.spec.ts、group-reply-quality.spec.ts |
 | 初醒/进度/演出 | npm run qa:journey；JOURNEY_DATABASE_QA=1 npm run qa:journey:postgres；npm run qa:abilities；tests/e2e/journey-flow.spec.ts、bell-intro.spec.ts |
 | 认证/访问/凭据 | npm run qa:auth；npm run qa:auth-access；npm run qa:vault；tests/e2e/password-auth.spec.ts、settings-privacy.spec.ts |
@@ -57,8 +58,11 @@ npm run qa:voice 包含独立模型与 multipart 路由、生产桥接及 Kotlin
 - MESSAGE_SYNC_DATABASE_QA=1 npm run qa:sync:postgres
 - DREAM_DATABASE_QA=1 npm run qa:dream:postgres
 - AUTH_DATABASE_QA=1 npm run qa:auth:postgres
+- SCENES_DATABASE_QA=1 npm run qa:scenes:postgres
 
 变量语法按 shell 调整；例如 PowerShell 先设置对应环境变量再执行命令。生产/目标应用部署用 npm run prisma:migrate:deploy，不用开发迁移代替。真实执行结果必须与模拟事务测试分开记录。
+
+场景专项创建独立临时 schema，运行全部版本化迁移，验证并发更新、确认记忆的原子性、人物删除和账号级联，最后清理自己的 schema；不将应用当前数据用于测试。场景浏览器专项使用隔离 QA 构建，不覆盖安装包使用的 native/dist；页面检查不等于 Android/Windows 安装、原生 SQLite 或真实模型验收。
 
 ## 文档漂移门禁
 

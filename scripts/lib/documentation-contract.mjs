@@ -10,7 +10,17 @@ export function validateDocumentationContract({ documents, versions, site, netli
     if (!version || version !== versions.native) findings.push(`Version drift: ${source} must match native/package.json.`);
   }
   if (versionLines[0]?.[1] !== versions.native) findings.push("Current status application version differs from native/package.json.");
-  if (site.version !== versions.native) findings.push("site/site.json version differs from native/package.json.");
+  // Source builds and public downloads may intentionally advance at different
+  // times. Require an explicit published version rather than relabel old APKs.
+  const published = [...current.matchAll(/^公开下载版本：`([^`]+)`/gm)];
+  if (published.length !== 1 || published[0][1] !== site.version) findings.push("Published download version differs from site/site.json.");
+  const semver = value => /^\d+\.\d+\.\d+$/.test(String(value)) ? String(value).split(".").map(Number) : null;
+  const sourceVersion = semver(versions.native), publicVersion = semver(site.version);
+  if (!sourceVersion || !publicVersion) findings.push("Source and public versions must be valid semantic versions.");
+  else {
+    const difference = publicVersion.map((part, index) => part - sourceVersion[index]).find(part => part !== 0) ?? 0;
+    if (difference > 0) findings.push("Public download version cannot be ahead of the source version.");
+  }
 
   const requiredHistory = ["TASKBOOK", "QA", "RELEASE_HANDOFF"];
   for (const name of requiredHistory) {

@@ -21,6 +21,7 @@ export interface JourneyEvidence {
   userId?: string;
   companionId?: string;
   groupId?: string;
+  sceneId?: string;
   resourceId?: string;
 }
 
@@ -59,6 +60,7 @@ export interface JourneyPageState {
   anchors: string[];
   companionId?: string;
   groupId?: string;
+  sceneId?: string;
   /** Native dialog currently hosting tutorial UI, if any. */
   hostId?: string;
 }

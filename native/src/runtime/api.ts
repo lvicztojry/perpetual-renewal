@@ -36,7 +36,7 @@ export function installLocalApi() {
           try {
             const url = new URL(raw, "https://local.renewal.invalid");
             const path = url.pathname;
-            if (["/account", "/settings", "/echoes", "/story", "/create-from-chat", "/dream", "/groups"].some(root => path === root || path.startsWith(`${root}/`))) {
+            if (["/account", "/settings", "/echoes", "/story", "/create-from-chat", "/dream", "/groups", "/scenes"].some(root => path === root || path.startsWith(`${root}/`))) {
               const { setPendingPath } = await import("./account");
               setPendingPath(path + url.search + url.hash);
             }

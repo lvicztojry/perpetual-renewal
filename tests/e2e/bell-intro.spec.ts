@@ -1,7 +1,22 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
-import { expect, test } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+
+async function waitForBell(page: Page) {
+  // A closed SSR dialog does not mean the passive-effect event listeners are installed.
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { result } = await cdp.send("Runtime.evaluate", { expression: "window", objectGroup: "bell-hydration" });
+    await expect.poll(async () => {
+      const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId: result.objectId! });
+      return listeners.some(listener => listener.type === "renewal:replay-intro");
+    }).toBe(true);
+  } finally {
+    await cdp.send("Runtime.releaseObjectGroup", { objectGroup: "bell-hydration" });
+    await cdp.detach();
+  }
+}
 
 test.describe("ability opening", () => {
   test("dream hall and short bell render finite audio with headroom and a clean ending", async ({ page }) => {
@@ -246,7 +261,7 @@ test.describe("ability opening", () => {
     await expect(page.getByLabel("邮箱")).toHaveValue("dream@perpetual-renewal.local");
     await expect(page.getByLabel("邮箱")).toBeFocused();
     await page.evaluate(() => window.dispatchEvent(new Event("renewal:replay-intro")));
-    const brand = page.getByRole("dialog", { name: "生生不息开场", exact: true });
+    const brand = page.getByRole("dialog", { name: "生生不息演出示范", exact: true });
     await expect(brand).toHaveAttribute("data-ability", "renewal");
     await brand.getByRole("button", { name: "跳过开场动画" }).click();
     await expect(page.getByLabel("邮箱")).toBeFocused();
@@ -256,7 +271,50 @@ test.describe("ability opening", () => {
 test.describe("bell opening", () => {
   test.use({ showIntro: true });
 
-  test("first visit renders the intro text and skipping persists across reload", async ({ page }, testInfo) => {
+  for (const seen of [null, "1", "unrecognized"]) {
+    test(`login, navigation and restoration never ring automatically (legacy session: ${seen})`, async ({ page }) => {
+      await page.addInitScript((value) => {
+        if (value === null) sessionStorage.removeItem("renewal:intro-seen:v1");
+        else sessionStorage.setItem("renewal:intro-seen:v1", value);
+        (window as Window & { automaticAbility?: boolean }).automaticAbility = false;
+        window.addEventListener("renewal:ability-state", (event) => {
+          if ((event as CustomEvent).detail.active) (window as Window & { automaticAbility?: boolean }).automaticAbility = true;
+        });
+        Object.defineProperty(window, "AudioContext", { configurable: true, value: class {
+          constructor() { document.documentElement.dataset.unexpectedAudio = "true"; throw new Error("No ability requested"); }
+        } });
+      }, seen);
+      const assertQuiet = async () => {
+        await waitForBell(page);
+        // Pass both the former 120ms startup grace and the asset loading deadline.
+        await page.waitForTimeout(1_700);
+        await expect(page.locator("dialog[data-ability]")).toHaveAttribute("data-run", "0");
+        await expect(page.locator("dialog[data-ability]")).toHaveAttribute("data-active", "false");
+        await expect(page.locator("dialog[data-ability]")).toBeHidden();
+        expect(await page.evaluate(() => (window as Window & { automaticAbility?: boolean }).automaticAbility)).toBe(false);
+        expect(await page.evaluate(() => document.documentElement.dataset.unexpectedAudio)).toBeUndefined();
+      };
+      await page.goto("/login");
+      await page.getByLabel("邮箱").fill(`quiet-${seen}-${Date.now()}@perpetual-renewal.local`);
+      await page.getByLabel("昵称").fill("安静进入");
+      await assertQuiet();
+      await expect(page.getByLabel("昵称")).toBeFocused();
+      await page.getByRole("button", { name: "进入", exact: true }).click();
+      await expect(page).toHaveURL("/");
+      await assertQuiet();
+      await page.getByRole("link", { name: "想去哪里 · 场景" }).click();
+      await expect(page).toHaveURL(/\/scenes$/);
+      await assertQuiet();
+      await page.reload();
+      await assertQuiet();
+      await page.goBack();
+      await expect(page).toHaveURL("/");
+      await assertQuiet();
+      expect(await page.evaluate(() => sessionStorage.getItem("renewal:intro-seen:v1"))).toBe(seen);
+    });
+  }
+
+  test("explicit demo renders the original artwork and never creates a session entry policy", async ({ page }, testInfo) => {
     await page.goto("/login");
     const source = ts.transpileModule(
       readFileSync(resolve(process.cwd(), "src/lib/audio/giant-bell.ts"), "utf8"),
@@ -332,8 +390,11 @@ test.describe("bell opening", () => {
     }
     expect(audio.muted.masterGain).toBe(0);
     for (const channel of audio.muted.channels) expect(channel.peak).toBe(0);
-    const intro = page.getByRole("dialog", { name: "生生不息开场", exact: true });
+    await expect(page.locator("dialog[data-ability]")).toBeHidden();
+    await page.evaluate(() => window.dispatchEvent(new Event("renewal:replay-intro")));
+    const intro = page.getByRole("dialog", { name: "生生不息演出示范", exact: true });
     await expect(intro).toBeVisible();
+    await expect(intro.getByText("演出示范", { exact: true })).toBeVisible();
     await expect(intro.locator("p").filter({ hasText: "我看到了" }).first()).toHaveText(
       "我看到了【生生不息】的激荡"
     );
@@ -347,22 +408,24 @@ test.describe("bell opening", () => {
       }));
     });
     await expect(intro.locator('[class*="artwork"]')).toHaveClass(/loaded/);
-    await page.screenshot({ path: "design/previews/2026-11-02/intro-implemented.png", animations: "disabled" });
+    await testInfo.attach("bell-demo", { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
 
     await intro.getByRole("button", { name: "跳过开场动画", exact: true }).click();
     await expect(intro).toBeHidden();
-    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("renewal:intro-seen:v1"))).toBe("1");
+    expect(await page.evaluate(() => sessionStorage.getItem("renewal:intro-seen:v1"))).toBeNull();
     await page.reload();
     await page.waitForLoadState("networkidle");
     await expect(intro).toBeHidden();
     await expect(page.getByLabel("邮箱")).toBeEditable();
-    expect(await page.evaluate(() => sessionStorage.getItem("renewal:intro-seen:v1"))).toBe("1");
+    expect(await page.evaluate(() => sessionStorage.getItem("renewal:intro-seen:v1"))).toBeNull();
   });
 
   test("reduced motion keeps both skip and keyboard entry usable", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/login");
-    const intro = page.getByRole("dialog", { name: "生生不息开场", exact: true });
+    await waitForBell(page);
+    await page.evaluate(() => window.dispatchEvent(new Event("renewal:replay-intro")));
+    const intro = page.getByRole("dialog", { name: "生生不息演出示范", exact: true });
     await expect(intro).toBeVisible();
     await expect(intro).toHaveAttribute("data-reduced-motion", "true");
     await expect(intro.getByRole("button", { name: "进入", exact: true })).toBeFocused();
@@ -389,7 +452,9 @@ test.describe("bell opening", () => {
 
   test("replay event reopens a skipped intro and Escape returns to the page", async ({ page }) => {
     await page.goto("/login");
-    const intro = page.getByRole("dialog", { name: "生生不息开场", exact: true });
+    await waitForBell(page);
+    await page.evaluate(() => window.dispatchEvent(new Event("renewal:replay-intro")));
+    const intro = page.getByRole("dialog", { name: "生生不息演出示范", exact: true });
     await expect(intro).toBeVisible();
     await intro.getByRole("button", { name: "跳过开场动画", exact: true }).click();
     await expect(intro).toBeHidden();
@@ -403,6 +468,55 @@ test.describe("bell opening", () => {
     await expect(page.getByLabel("邮箱")).toHaveValue("replay@perpetual-renewal.local");
     await page.getByLabel("邮箱").fill("returned@perpetual-renewal.local");
     await expect(page.getByLabel("邮箱")).toHaveValue("returned@perpetual-renewal.local");
+  });
+
+  test("a queued real ability loses the demo label and survives skipping the preview", async ({ page }) => {
+    await page.goto("/login");
+    await waitForBell(page);
+    await page.getByLabel("邮箱").focus();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("renewal:replay-intro"));
+      window.dispatchEvent(new CustomEvent("renewal:ability-intro", { detail: { kind: "renewal", companionName: "真实发动" } }));
+      window.dispatchEvent(new Event("renewal:replay-intro"));
+    });
+    const demo = page.getByRole("dialog", { name: "生生不息演出示范", exact: true });
+    await expect(demo).toHaveAttribute("data-queue-length", "2");
+    await demo.getByRole("button", { name: "跳过开场动画" }).click();
+    const real = page.getByRole("dialog", { name: "生生不息开场", exact: true });
+    await expect(real).toHaveAttribute("data-demo", "false");
+    await expect(real.getByText("演出示范", { exact: true })).toHaveCount(0);
+    await expect(real.getByText("真实发动", { exact: true })).toBeVisible();
+    await real.getByRole("button", { name: "跳过开场动画" }).click();
+    await expect(demo).toBeVisible();
+    await expect(demo).toHaveAttribute("data-demo", "true");
+    await page.keyboard.press("Escape");
+    await expect(demo).toBeHidden();
+    await expect(page.getByLabel("邮箱")).toBeFocused();
+  });
+});
+
+test.describe("bell tutorial", () => {
+  test.use({ showIntro: true, showJourney: true });
+
+  test("first login and restored tutorial stay usable without automatic ability playback", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("邮箱").fill(`bell-tutorial-${Date.now()}@perpetual-renewal.local`);
+    await page.getByLabel("昵称").fill("初醒");
+    await page.waitForTimeout(300);
+    await expect(page.locator("dialog[data-ability]")).toBeHidden();
+    await page.getByRole("button", { name: "进入", exact: true }).click();
+    await expect(page).toHaveURL("/");
+    const card = page.locator("[data-guide-card]");
+    await expect(card).toHaveAttribute("data-step-id", "awakening-greet");
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(1_700);
+    await expect(page.locator("dialog[data-ability]")).toHaveAttribute("data-run", "0");
+    await expect(page.locator("dialog[data-ability]")).toBeHidden();
+    await page.reload();
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(1_700);
+    await expect(page.locator("dialog[data-ability]")).toHaveAttribute("data-run", "0");
+    await expect(page.locator("dialog[data-ability]")).toBeHidden();
   });
 });
 

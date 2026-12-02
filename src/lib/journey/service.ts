@@ -1,3 +1,4 @@
+import { checkSceneEvidence, isSceneEvidence } from "./scene-evidence";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { shouldUseMemoryFallback } from "@/lib/persistence/memory-fallback";
@@ -37,7 +38,7 @@ const actions: JourneyAction[] = [
 export const evidenceKinds: EvidenceKind[] = [
   "companion-created", "companion-updated", "message-sent", "assistant-replied", "dream-started",
   "dream-generated", "dream-feedback-recorded", "dream-applied", "group-created", "group-message-sent",
-  "memory-confirmed", "settings-saved"
+  "memory-confirmed", "settings-saved", "scene-created", "scene-turn", "scene-memory"
 ];
 
 export function parseJourneyInput(value: unknown): JourneyInput {
@@ -63,8 +64,9 @@ export function parseJourneyInput(value: unknown): JourneyInput {
   if (v.resourceId !== undefined && (typeof v.resourceId !== "string" || !v.resourceId.trim() || v.resourceId.length > 128)) throw invalid();
   if (v.context !== undefined) {
     if (!v.context || typeof v.context !== "object" || Array.isArray(v.context)) throw invalid();
-    if (Object.keys(v.context).some(key => key !== "companionId" && key !== "groupId")) throw invalid();
+    if (Object.keys(v.context).some(key => key !== "companionId" && key !== "groupId" && key !== "sceneId")) throw invalid();
     if (v.context.companionId !== undefined && (typeof v.context.companionId !== "string" || !v.context.companionId || v.context.companionId.length > 128)) throw invalid();
+    if (v.context.sceneId !== undefined && (typeof v.context.sceneId !== "string" || !v.context.sceneId.trim() || v.context.sceneId.length > 128)) throw invalid();
     if (v.context.groupId !== undefined && (typeof v.context.groupId !== "string" || !v.context.groupId || v.context.groupId.length > 128)) throw invalid();
   }
   if (v.action === "course-start" && !course) throw invalid();
@@ -87,6 +89,7 @@ function setResult(state: JourneyStateV2, courseId: string, result: CourseResult
     contentVersion: course.contentVersion,
     checkpoint,
     milestones: previous?.milestones ?? [],
+    ...(courseId === "scenes" && state.activeCourse?.id === courseId ? { context: state.activeCourse.context } : {}),
     result: previous?.result === "practiced" && result !== "practiced" ? "practiced" : result,
     ...(previous?.reused ? { reused: true } : {})
   };
@@ -167,7 +170,7 @@ export function transition(state: JourneyStateV2, v: JourneyInput, now = new Dat
     next.activeCourse = {
       id: course.id, contentVersion: course.contentVersion, runId: uuid(),
       stepId: checkpoint ?? course.steps[0].id, mode,
-      context: { ...(v.context ?? {}) }, startedAt: now
+      context: { ...(course.id === "scenes" ? previous?.context : {}), ...(v.context ?? {}) }, startedAt: now
     };
     if (next.status === "legacy" || next.status === "skipped") next.status = "active";
     return next;
@@ -198,6 +201,7 @@ export function transition(state: JourneyStateV2, v: JourneyInput, now = new Dat
     // request was valid when it left, and two quick presses must not surface as a
     // parameter error the user cannot act on.
     if (active.stepId !== v.stepId) throw new JourneyError(409, "这一步已经过去了。", { userId: "", journey: state });
+    if (active.id === "scenes" && v.runId !== undefined && active.runId !== v.runId) throw conflict(state);
     const course = getCourse(active.id)!;
     const step = resolveStep(course, active.stepId)!;
     const skip = v.action === "course-skip-step";
@@ -228,15 +232,19 @@ export function transition(state: JourneyStateV2, v: JourneyInput, now = new Dat
     if (outcome.finished) {
       const practiced = milestones.some(id => resolveStep(course, id)?.completion.type === "evidence");
       const reused = Boolean(next.courses[course.id].reused) || v.result === "reused";
+      const scenePractice = course.id === "scenes" && course.steps
+        .filter(item => item.completion.type === "evidence").every(item => milestones.includes(item.id));
       next.courses[course.id] = {
         ...next.courses[course.id],
         checkpoint: null,
-        result: reused ? "reused" : practiced ? "practiced" : "learned"
+        result: course.id === "scenes" ? (scenePractice ? "practiced" : "skipped")
+          : reused ? "reused" : practiced ? "practiced" : "learned"
       };
       next.activeCourse = null;
       next.deferredCourses = next.deferredCourses.filter(id => id !== course.id);
     } else {
-      next.activeCourse = { ...active, stepId: outcome.stepId };
+      next.activeCourse = { ...active, stepId: outcome.stepId,
+        ...(course.id === "scenes" && v.context?.sceneId ? { context: { ...active.context, sceneId: v.context.sceneId } } : {}) };
       next.deferredCourses = skip
         ? [...new Set([...next.deferredCourses, course.id])]
         : next.deferredCourses.filter(id => id !== course.id);
@@ -255,6 +263,8 @@ export type EvidenceRequest = {
   stepStartedAt: string;
   companionId?: string;
   groupId?: string;
+  sceneId?: string;
+  resourceId?: string;
 };
 
 const newerThan = (value: Date | string | null | undefined, startedAt: string) => {
@@ -269,6 +279,7 @@ const ownedCompanion = (tx: Prisma.TransactionClient, userId: string, companionI
 
 /** Server-side check that the business action really happened inside this run. */
 export async function checkEvidence(tx: Prisma.TransactionClient, request: EvidenceRequest): Promise<boolean> {
+  if (isSceneEvidence(request.kind)) return checkSceneEvidence(request);
   const { userId, kind, stepStartedAt, companionId, groupId } = request;
   if (kind === "settings-saved") {
     const user = await tx.user.findUnique({ where: { id: userId }, select: { updatedAt: true } });
@@ -358,10 +369,15 @@ export function checkMemoryEvidence(request: EvidenceRequest): boolean {
 
 /** Which companion/group the active run is bound to, for evidence scoping. */
 function scopeOf(state: JourneyStateV2, v: JourneyInput) {
+  if (v.evidence && isSceneEvidence(v.evidence) && v.evidence !== "scene-created"
+    && state.activeCourse?.context.sceneId && v.context?.sceneId
+    && state.activeCourse.context.sceneId !== v.context.sceneId) throw invalid();
   return {
     // Explicit resource wins, then the run context, then the main line's bound person.
     companionId: v.resourceId ?? v.context?.companionId ?? state.activeCourse?.context.companionId ?? state.companionId ?? undefined,
-    groupId: v.context?.groupId ?? state.activeCourse?.context.groupId
+    groupId: v.context?.groupId ?? state.activeCourse?.context.groupId,
+    sceneId: v.context?.sceneId ?? state.activeCourse?.context.sceneId,
+    resourceId: v.resourceId
   };
 }
 
@@ -404,8 +420,13 @@ export class JourneyService {
       const step = resolveStep(getCourse(v.courseId!)!, v.stepId!);
       if (step?.completion.type === "evidence") {
         const scope = scopeOf(current, v);
-        const ok = checkMemoryEvidence({ userId, kind: step.completion.kind, stepStartedAt: current.activeCourse!.startedAt, ...scope });
+        const request = { userId, kind: step.completion.kind, stepStartedAt: current.activeCourse!.startedAt, ...scope };
+        const ok = isSceneEvidence(request.kind) ? await checkSceneEvidence(request) : checkMemoryEvidence(request);
         if (!ok) throw new JourneyError(409, "这一步还没有出现可确认的结果，请先完成操作。", { userId, journey: structuredClone(current) });
+        if (isSceneEvidence(request.kind)) {
+          const latest = readStored(store().get(userId)).journey;
+          if (latest.revision !== current.revision) throw new JourneyError(409, "引导进度已更新，请重试。", { userId, journey: structuredClone(latest) });
+        }
       }
     }
     if (v.action === "observe") memoryObserveEvidence(userId, v);

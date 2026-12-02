@@ -5,13 +5,15 @@ import {
   materialImportCourse, memoryCourse, modelCourse, peopleCourse, preferencesCourse, proactiveCourse, voiceCourse
 } from "./independent";
 
+import { scenesCourse } from "./scenes";
+
 export const mainCourseId = "main";
 
 /** Directory order: main line first, then the independent lessons in learning order. */
 export const allCourses: CourseDefinition[] = [
   mainCourse, peopleCourse, chatCourse, memoryCourse, materialImportCourse, chatCharacterCourse,
   dreamCourse, groupsCourse, groupMemoryCourse, voiceCourse, proactiveCourse, modelCourse,
-  preferencesCourse, accountDataCourse
+  preferencesCourse, accountDataCourse, scenesCourse
 ];
 
 const byId = new Map(allCourses.map(course => [course.id, course]));

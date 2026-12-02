@@ -95,6 +95,7 @@ model User {
   authRecoveryTokens       AuthRecoveryToken[]
   dreamWorkspaces          DreamWorkspace[]
   groupWorkspaces          GroupWorkspace[]
+  sceneWorkspaces          SceneWorkspace[]
   messageReadReceipts      MessageReadReceipt[]
   journey                  UserJourney?
 }
@@ -387,6 +388,20 @@ model GroupWorkspace {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   messageReadReceipts MessageReadReceipt[]
 
+  @@index([userId])
+}
+
+model SceneWorkspace {
+  id              String   @id
+  userId          String
+  clientRequestId String
+  revision        Int
+  state           Json
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientRequestId])
   @@index([userId])
 }
 

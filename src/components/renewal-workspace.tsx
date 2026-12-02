@@ -24,7 +24,7 @@ import {
   X,
   Volume2
 } from "lucide-react";
-import { ChangeEvent, FormEvent, Fragment, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { ChangeEvent, FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import {
   applyRelationshipKindDefaults,
   createRelationshipObjectDraft,
@@ -286,7 +286,13 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
   const followLatest = useRef(true);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageRecord[]>([]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraftState] = useState("");
+  const draftRef = useRef("");
+  function setDraft(value: string | ((current: string) => string)) {
+    const next = typeof value === "function" ? value(draftRef.current) : value;
+    draftRef.current = next;
+    setDraftState(next);
+  }
   const [form, setForm] = useState<RelationshipObjectFormState | null>(null);
   const [createForm, setCreateForm] = useState<RelationshipObjectFormState>(
     createRelationshipObjectDraft()
@@ -361,6 +367,10 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
   const nativeSpeechRef = useRef<NativeSpeechHandle | null>(null);
   const nativePlaybackRef = useRef<ReturnType<typeof speakNativeText>>(null);
   const voiceStartPendingRef = useRef(false);
+  const voiceGenerationRef = useRef(0);
+  const voiceMountedRef = useRef(true);
+  const transcriptionRequestRef = useRef<AbortController | null>(null);
+  const synthesisRequestRef = useRef<AbortController | null>(null);
   function setRecordingPreview(blob: Blob | null) {
     if (recordingPreviewUrlRef.current) URL.revokeObjectURL(recordingPreviewUrlRef.current);
     const url = blob ? URL.createObjectURL(blob) : "";
@@ -372,6 +382,50 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
   const draftsByConversationRef = useRef(new Map<string, string>());
   const inFlightConversationsRef = useRef(new Set<string>());
   const localMessagesByConversationRef = useRef(new Map<string, MessageRecord[]>());
+
+  const cleanupVoiceRecording = useCallback((resetState = true) => {
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (recorder) {
+      recorder.onstop = null; recorder.ondataavailable = null; recorder.onerror = null;
+      if (recorder.state !== "inactive") recorder.stop();
+    }
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+    audioChunksRef.current = [];
+    if (resetState) setIsRecording(false);
+  }, []);
+
+  const cleanupConversationVoice = useCallback((resetState = true) => {
+    // Invalidate callbacks before cancellation: some engines dispatch synchronously.
+    voiceGenerationRef.current++;
+    voiceStartPendingRef.current = false;
+    const browser = browserSpeechRef.current;
+    const native = nativeSpeechRef.current;
+    const playback = nativePlaybackRef.current;
+    const system = systemSpeechRef.current;
+    browserSpeechRef.current = null;
+    nativeSpeechRef.current = null;
+    nativePlaybackRef.current = null;
+    systemSpeechRef.current = null;
+    transcriptionRequestRef.current?.abort(); transcriptionRequestRef.current = null;
+    synthesisRequestRef.current?.abort(); synthesisRequestRef.current = null;
+    browser?.abort(); native?.cancel(); playback?.stop(); system?.stop();
+    cleanupVoiceRecording(resetState);
+    if (recordingPreviewUrlRef.current) URL.revokeObjectURL(recordingPreviewUrlRef.current);
+    recordingPreviewUrlRef.current = "";
+    if (resetState) {
+      setRecordingPreviewUrl(""); setIsTranscribing(false); setIsSynthesizing(false);
+      setIsDeviceReading(false); setVoiceStatus(""); setVoicePreview(null); setVoiceFailure(null);
+    }
+  }, [cleanupVoiceRecording]);
+
+  const changeVoiceConversation = useCallback((conversationId: string | null) => {
+    if (conversationId === activeConversationRef.current) return;
+    if (activeConversationRef.current) draftsByConversationRef.current.set(activeConversationRef.current, draftRef.current);
+    cleanupConversationVoice();
+    activeConversationRef.current = conversationId;
+  }, [cleanupConversationVoice]);
 
   const activeCompanion = useMemo(
     () => companions.find((companion) => companion.id === activeId) ?? companions[0],
@@ -444,26 +498,15 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
   );
 
   useEffect(() => {
+    voiceMountedRef.current = true;
+    const onPageHide = () => cleanupConversationVoice();
+    window.addEventListener("pagehide", onPageHide);
     return () => {
-      if (recordingPreviewUrlRef.current) URL.revokeObjectURL(recordingPreviewUrlRef.current);
-      const recorder = mediaRecorderRef.current;
-      mediaRecorderRef.current = null;
-      if (recorder) {
-        recorder.onstop = null;
-        recorder.ondataavailable = null;
-        if (recorder.state === "recording") recorder.stop();
-      }
-      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
-      browserSpeechRef.current?.abort();
-      browserSpeechRef.current = null;
-      systemSpeechRef.current?.stop();
-      systemSpeechRef.current = null;
-      nativeSpeechRef.current?.cancel();
-      nativeSpeechRef.current = null;
-      nativePlaybackRef.current?.stop();
-      nativePlaybackRef.current = null;
+      voiceMountedRef.current = false;
+      window.removeEventListener("pagehide", onPageHide);
+      cleanupConversationVoice(false);
     };
-  }, []);
+  }, [cleanupConversationVoice]);
 
   useEffect(() => {
     let mounted = true;
@@ -484,7 +527,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         const requestedCompanion = new URLSearchParams(window.location.search || window.location.hash.split("?")[1] || "").get("companion");
         const first = payload.companions.find((companion) => companion.id === requestedCompanion) ?? payload.companions[0];
         if (requestedCompanion && first?.id === requestedCompanion) setIsMobileConversation(true);
-        activeConversationRef.current = first?.conversationId ?? null;
+        changeVoiceConversation(first?.conversationId ?? null);
         setActiveId(first?.id ?? null);
         setForm(first ? toForm(first) : null);
         setStatus(
@@ -506,7 +549,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     return () => {
       mounted = false;
     };
-  }, [userId]);
+  }, [userId, changeVoiceConversation]);
 
   useForegroundPoll(activeConversationId ?? null, async signal => {
     if (!activeConversationId || inbox.state === "account-changed" || inbox.state === "signed-out") return;
@@ -558,9 +601,9 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
       if (!selected) {
         const next = payload.companions[0];
         followLatest.current = true; setAtLatest(true);
-        activeConversationRef.current = next?.conversationId ?? null;
+        changeVoiceConversation(next?.conversationId ?? null);
         messageRevisionRef.current++;
-        setActiveId(next?.id ?? null); setMessages([]); setDraft(""); setForm(next ? toForm(next) : null);
+        setActiveId(next?.id ?? null); setMessages([]); setDraft(draftsByConversationRef.current.get(next?.conversationId ?? "") ?? ""); setForm(next ? toForm(next) : null);
       }
     } catch { /* Message and inbox status own connection feedback; never reset drafts on a failed list read. */ }
   }, 30000);
@@ -712,27 +755,8 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         [activeConversationRef.current!]: preview ?? "还没有消息，先打声招呼吧"
       }));
     }
-    if (activeConversationRef.current) {
-      draftsByConversationRef.current.set(activeConversationRef.current, draft);
-    }
-    activeConversationRef.current = companion.conversationId;
+    changeVoiceConversation(companion.conversationId);
     messageRevisionRef.current += 1;
-    // 切换会话时放弃进行中的识别，避免结果写进新会话的草稿。
-    browserSpeechRef.current?.abort();
-    browserSpeechRef.current = null;
-    nativeSpeechRef.current?.cancel();
-    nativeSpeechRef.current = null;
-    nativePlaybackRef.current?.stop();
-    nativePlaybackRef.current = null;
-    systemSpeechRef.current?.stop();
-    systemSpeechRef.current = null;
-    setIsSynthesizing(false);
-    setIsDeviceReading(false);
-    setIsRecording(false);
-    setIsTranscribing(false);
-    cleanupVoiceRecording();
-    setRecordingPreview(null);
-    setVoiceStatus("");
     setMessages(localMessagesByConversationRef.current.get(companion.conversationId) ?? []);
     setDraft(draftsByConversationRef.current.get(companion.conversationId) ?? "");
     setProactiveDrafts([]);
@@ -819,7 +843,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         return;
       }
       // The rail (contacts, entry links, "想见谁") is the other half of the phone layout.
-      if (["people-list", "create-person", "lanterns-entry", "journey-entry", "open-groups", "open-chat-import", "open-people"].includes(target)) {
+        if (["people-list", "create-person", "lanterns-entry", "journey-entry", "open-groups", "open-chat-import", "open-people", "scenes-entry"].includes(target)) {
         setIsMobileConversation(false);
         return;
       }
@@ -890,10 +914,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
       }
       const payload = (await response.json()) as { companion: CompanionProfile };
       setCompanions((current) => [payload.companion, ...current]);
-      if (activeConversationRef.current) {
-        draftsByConversationRef.current.set(activeConversationRef.current, draft);
-      }
-      activeConversationRef.current = payload.companion.conversationId;
+      changeVoiceConversation(payload.companion.conversationId);
       messageRevisionRef.current += 1;
       setActiveId(payload.companion.id);
       setForm(toForm(payload.companion));
@@ -924,7 +945,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     if (!activeCompanion || isSaving) return;
 
     const confirmed = window.confirm(
-      `删除「${activeCompanion.name}」会同时移除相关对话、记忆、关系状态和主动回响草稿。确定继续吗？`
+      `删除「${activeCompanion.name}」会同时移除相关对话、记忆、关系状态和主动回响草稿；其参与的场景讨论及这些讨论产生的共同记忆也会移除，场景布置保留并暂停。确定继续吗？`
     );
     if (!confirmed) return;
 
@@ -942,17 +963,21 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         throw new Error(payload.error ?? "删除关系对象失败。");
       }
 
-      setCompanions((current) => {
-        const nextCompanions = current.filter((companion) => companion.id !== activeCompanion.id);
-        const nextActive = nextCompanions[0] ?? null;
-        activeConversationRef.current = nextActive?.conversationId ?? null;
-        messageRevisionRef.current += 1;
-        setActiveId(nextActive?.id ?? null);
-        setForm(nextActive ? toForm(nextActive) : null);
-        return nextCompanions;
-      });
-      setMessages([]);
-      setDraft("");
+      // A delete may finish after the user has moved to another draft.
+      if (activeConversationRef.current !== activeCompanion.conversationId) {
+        setCompanions(current => current.filter(companion => companion.id !== activeCompanion.id));
+        setStatus("关系对象已删除");
+        return;
+      }
+      const nextCompanions = companions.filter((companion) => companion.id !== activeCompanion.id);
+      const nextActive = nextCompanions[0] ?? null;
+      changeVoiceConversation(nextActive?.conversationId ?? null);
+      messageRevisionRef.current += 1;
+      setCompanions(nextCompanions);
+      setActiveId(nextActive?.id ?? null);
+      setForm(nextActive ? toForm(nextActive) : null);
+      setMessages(localMessagesByConversationRef.current.get(nextActive?.conversationId ?? "") ?? []);
+      setDraft(draftsByConversationRef.current.get(nextActive?.conversationId ?? "") ?? "");
       setProactiveDrafts([]);
       setProactiveAutoCheck(null);
       setVoicePreview(null);
@@ -972,7 +997,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || !activeCompanion || isSending || isAbilityPlaying) return;
+    if (!content || !activeCompanion || isSending || isAbilityPlaying || isRecording || isTranscribing || voiceStartPendingRef.current || nativeSpeechRef.current || browserSpeechRef.current || mediaRecorderRef.current || transcriptionRequestRef.current) return;
     const conversationId = activeCompanion.conversationId;
     if (inFlightConversationsRef.current.has(conversationId)) return;
     followLatest.current = true; setAtLatest(true);
@@ -1597,12 +1622,12 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
    * 3. 兜底 → 录音上传 + /api/voice/transcribe
    */
   async function startVoiceRecording(forceUpload = false) {
-    if (!activeCompanion || isTranscribing || voiceStartPendingRef.current) return;
+    if (!voiceMountedRef.current || !activeCompanion || isSending || isRecording || isTranscribing || voiceStartPendingRef.current || nativeSpeechRef.current || browserSpeechRef.current || mediaRecorderRef.current) return;
     if (forceUpload && !transcriptionModel.trim()) {
       setError("请先在语音输入设置中填写供应商支持的转写模型。");
       return;
     }
-    const conversationId = activeConversationRef.current;
+    const session = captureVoiceSession();
     voiceStartPendingRef.current = true;
     try {
 
@@ -1614,9 +1639,9 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
 
     if (!forceUpload && canUseNativeSpeech()) {
       const available = await isNativeSpeechAvailable();
-      if (conversationId !== activeConversationRef.current) return;
+      if (!isCurrentVoiceSession(session)) return;
       if (available) {
-        startNativeVoiceTranscript();
+        startNativeVoiceTranscript(session);
         return;
       }
       showVoiceUnavailable("手机系统识别服务不可用。可在“语音输入设置”将话筒改为“供应商转写（上传录音）”，并填写供应商支持的转写模型。");
@@ -1624,7 +1649,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     }
 
     if (!forceUpload && isBrowserSpeechSupported()) {
-      startBrowserVoiceTranscript();
+      startBrowserVoiceTranscript(session);
       return;
     }
 
@@ -1637,7 +1662,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (conversationId !== activeConversationRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
+      if (!isCurrentVoiceSession(session)) { stream.getTracks().forEach(track => track.stop()); return; }
       const mimeType = readSupportedAudioMimeType();
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
 
@@ -1652,6 +1677,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         }
       };
       recorder.onerror = () => {
+        if (!isCurrentVoiceSession(session) || mediaRecorderRef.current !== recorder) return;
         cleanupVoiceRecording();
         setError("录音失败，请稍后重试。");
         reportVoiceStatus("录音失败，请稍后重试");
@@ -1660,7 +1686,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         const audioBlob = new Blob(chunks, {
           type: recorder.mimeType || mimeType || "audio/webm"
         });
-        if (mediaRecorderRef.current !== recorder || conversationId !== activeConversationRef.current) return;
+        if (mediaRecorderRef.current !== recorder || !isCurrentVoiceSession(session)) return;
         cleanupVoiceRecording();
 
         if (!audioBlob.size) {
@@ -1670,17 +1696,18 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         }
 
         setRecordingPreview(audioBlob);
-        void transcribeAudioBlob(audioBlob, conversationId);
+        void transcribeAudioBlob(audioBlob, session);
       };
 
       recorder.start();
       setIsRecording(true);
       reportVoiceStatus("正在录音，再点一次麦克风结束");
     } catch {
+      if (!isCurrentVoiceSession(session)) return;
       cleanupVoiceRecording();
       showVoiceUnavailable("麦克风不可用，请改用文字输入");
     }
-    } finally { voiceStartPendingRef.current = false; }
+    } finally { if (isCurrentVoiceSession(session)) voiceStartPendingRef.current = false; }
   }
 
   function stopVoiceRecording() {
@@ -1708,7 +1735,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
   }
 
   /** 原生安卓识别：一次性返回整段文字，结果同样追加在既有草稿之后。 */
-  function startNativeVoiceTranscript() {
+  function startNativeVoiceTranscript(session = captureVoiceSession()) {
     const handle = startNativeSpeech({ lang: "zh-CN" });
     if (!handle) {
       showVoiceUnavailable("当前设备不支持语音识别，请改用文字输入");
@@ -1720,7 +1747,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     reportVoiceStatus("正在听，再点一次麦克风结束");
 
     void handle.done.then((result) => {
-      if (nativeSpeechRef.current !== handle) return;
+      if (!isCurrentVoiceSession(session) || nativeSpeechRef.current !== handle) return;
       nativeSpeechRef.current = null;
       setIsRecording(false);
 
@@ -1745,24 +1772,29 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
   }
 
   /** 浏览器内置识别：边识别边把临时结果写进草稿，结束后保留最终结果。 */
-  function startBrowserVoiceTranscript() {
+  function startBrowserVoiceTranscript(session = captureVoiceSession()) {
     // 记下开始前的草稿，识别结果追加其后，不覆盖用户已经写的内容。
-    const draftBefore = draft;
+    const draftBefore = draftRef.current;
     const base = draftBefore.trim() ? draftBefore.trimEnd() : "";
     let latestFinal = "";
     let hadError = false;
 
-    const handle = startBrowserSpeech({
+    let handle: BrowserSpeechHandle | null = null;
+    const isCurrent = () => isCurrentVoiceSession(session) && (!handle || browserSpeechRef.current === handle);
+    handle = startBrowserSpeech({
       lang: "zh-CN",
       onInterim: (text) => {
+        if (!isCurrent()) return;
         setDraft(joinTranscript(base, latestFinal, text));
       },
       onFinal: (text) => {
+        if (!isCurrent()) return;
         latestFinal = latestFinal ? `${latestFinal}${text}` : text;
         setDraft(joinTranscript(base, latestFinal, ""));
         reportVoiceStatus("语音已识别，可继续编辑");
       },
       onError: (code) => {
+        if (!isCurrent()) return;
         hadError = true;
         const message = describeBrowserSpeechError(code);
         browserSpeechRef.current = null;
@@ -1776,6 +1808,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         reportVoiceStatus("语音识别失败，请稍后重试");
       },
       onEnd: () => {
+        if (!isCurrent()) return;
         browserSpeechRef.current = null;
         setIsRecording(false);
         if (hadError) return;
@@ -1794,6 +1827,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
       return;
     }
 
+    if (hadError) { handle.abort(); return; }
     browserSpeechRef.current = handle;
     setIsRecording(true);
     reportVoiceStatus("正在听，再点一次麦克风结束");
@@ -1808,8 +1842,13 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     reportVoiceStatus(hint);
   }
 
-  async function transcribeAudioBlob(audioBlob: Blob, conversationId = activeConversationRef.current) {
+  async function transcribeAudioBlob(audioBlob: Blob, session = captureVoiceSession()) {
+    if (!isCurrentVoiceSession(session)) return;
+    const controller = new AbortController();
+    transcriptionRequestRef.current = controller;
+    const isCurrent = () => isCurrentVoiceSession(session) && transcriptionRequestRef.current === controller;
     if (audioBlob.size > maxVoiceUploadBytes) {
+      transcriptionRequestRef.current = null;
       setError("录音太长，请控制在更短的一段话内。");
       reportVoiceStatus("录音太长，未发送转写");
       return;
@@ -1823,9 +1862,11 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
 
     try {
       const audioBase64 = await blobToBase64(audioBlob);
+      if (!isCurrent()) return;
       const mimeType = audioBlob.type || "audio/webm";
       const response = await fetch("/api/voice/transcribe", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           audioBase64,
@@ -1847,7 +1888,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         error?: string;
       };
 
-      if (conversationId !== activeConversationRef.current) return;
+      if (!isCurrent()) return;
       if (!response.ok || !payload.text?.trim()) {
         setVoiceFailure(payload);
         throw new Error(payload.error ?? voiceTranscriptionUnavailableCopy);
@@ -1856,20 +1897,20 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
       setDraft(current => joinTranscript(current, payload.text!.trim(), ""));
       reportVoiceStatus(`语音已转写 · ${formatVoiceProviderStatus(payload)}`);
     } catch (voiceError) {
-      if (conversationId !== activeConversationRef.current) return;
+      if (!isCurrent()) return;
       setError(toSafeWorkspaceError(voiceError, voiceTranscriptionUnavailableCopy));
       reportVoiceStatus("语音转写失败，请稍后重试");
     } finally {
-      if (conversationId === activeConversationRef.current) setIsTranscribing(false);
+      if (isCurrent()) { transcriptionRequestRef.current = null; setIsTranscribing(false); }
     }
   }
 
-  function cleanupVoiceRecording() {
-    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
-    mediaStreamRef.current = null;
-    mediaRecorderRef.current = null;
-    audioChunksRef.current = [];
-    setIsRecording(false);
+  function captureVoiceSession() {
+    return { conversationId: activeConversationRef.current, generation: voiceGenerationRef.current };
+  }
+
+  function isCurrentVoiceSession(session: ReturnType<typeof captureVoiceSession>) {
+    return voiceMountedRef.current && session.conversationId === activeConversationRef.current && session.generation === voiceGenerationRef.current;
   }
 
   /** 把草稿和识别片段拼回去：临时结果覆盖，最终结果累加，绝不覆盖已有草稿。 */
@@ -1895,6 +1936,10 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
       return;
     }
 
+    const session = captureVoiceSession();
+    const controller = new AbortController();
+    synthesisRequestRef.current = controller;
+    const isCurrent = () => isCurrentVoiceSession(session) && synthesisRequestRef.current === controller;
     setIsSynthesizing(true);
     setError(null);
     setVoicePreview(null);
@@ -1904,6 +1949,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     try {
       const response = await fetch("/api/voice/synthesize", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text: latestAssistantMessage.content,
@@ -1916,6 +1962,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         errorType?: string;
       };
 
+      if (!isCurrent()) return;
       // 服务端会把 mock/静音占位音频判为失败；前端不再把 0 秒音频当成"已生成"。
       if (!response.ok || !payload.audioDataUrl || isUnplayableVoicePreview(payload)) {
         setVoiceFailure({
@@ -1935,14 +1982,16 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
       setVoicePreview(payload);
       reportVoiceStatus("语音已准备好。");
     } catch (voiceError) {
+      if (!isCurrent()) return;
       setError(toSafeWorkspaceError(voiceError, voiceReplyUnavailableCopy));
       reportVoiceStatus("语音回复生成失败，请稍后重试");
     } finally {
-      setIsSynthesizing(false);
+      if (isCurrent()) { synthesisRequestRef.current = null; setIsSynthesizing(false); }
     }
   }
 
   function playWithNativeVoice(text: string) {
+    const session = captureVoiceSession();
     nativePlaybackRef.current?.stop();
     const handle = speakNativeText(text, { lang: "zh-CN" });
     setError(null);
@@ -1954,7 +2003,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     setIsSynthesizing(true);
     reportVoiceStatus("正在启动设备朗读…");
     void handle.done.then(result => {
-      if (nativePlaybackRef.current !== handle) return;
+      if (!isCurrentVoiceSession(session) || nativePlaybackRef.current !== handle) return;
       nativePlaybackRef.current = null;
       setIsDeviceReading(false);
       setIsSynthesizing(false);
@@ -1976,15 +2025,21 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
 
   /** 设备本地朗读：安卓 WebView 支持 speechSynthesis，不产生可下载音频。 */
   function playWithSystemVoice(text: string) {
-    systemSpeechRef.current?.stop();
-    const handle = speakWithSystemVoice(text, {
+    const session = captureVoiceSession();
+    const previous = systemSpeechRef.current;
+    systemSpeechRef.current = null;
+    previous?.stop();
+    let handle: SystemSpeechHandle | null = null;
+    const isCurrent = () => isCurrentVoiceSession(session) && (!handle || systemSpeechRef.current === handle);
+    handle = speakWithSystemVoice(text, {
       lang: "zh-CN",
       onStart: () => {
+        if (!isCurrent()) return;
         setIsDeviceReading(true);
         setIsSynthesizing(true);
         reportVoiceStatus("正在用设备语音朗读...");
       },
-      onEnd: () => reportVoiceStatus("朗读结束")
+      onEnd: () => { if (isCurrent()) reportVoiceStatus("朗读结束"); }
     });
 
     if (!handle) {
@@ -1995,6 +2050,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
 
     systemSpeechRef.current = handle;
     void handle.done.then(() => {
+      if (!isCurrent()) return;
       setIsDeviceReading(false);
       if (systemSpeechRef.current === handle) systemSpeechRef.current = null;
       setIsSynthesizing(false);
@@ -2105,6 +2161,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         <div className="quick-actions">
           <JourneyEntry />
           <StarterPackEntry guideAnchor="lanterns-entry" />
+          <Link className="text-button" data-guide="scenes-entry" href="/scenes" title="创造场景，与想见的人相处"><Plus size={17} />想去哪里 · 场景</Link>
           <button aria-label="创建关系对象" className="text-button primary-action" data-guide="create-person" onClick={startCreateCompanion} type="button">
             <Plus size={17} />
             想见谁
@@ -2365,7 +2422,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                 aria-label={isRecording ? "停止录音" : "语音输入"}
                 data-guide="voice-input"
                 className={`icon-button composer-icon ${isRecording ? "recording" : ""}`}
-                disabled={!activeCompanion || isSending || (isTranscribing && !isRecording)}
+                disabled={!isRecording && (!activeCompanion || isSending || isTranscribing)}
                 onClick={toggleVoiceRecording}
                 title={isRecording ? "停止录音" : "语音输入"}
                 type="button"
@@ -2392,7 +2449,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
               >
                 <Volume2 size={18} />
               </button>
-              <button className="primary-button" data-guide="chat-send" disabled={!activeCompanion || isSending || isAbilityPlaying} type="submit">
+              <button className="primary-button" data-guide="chat-send" disabled={!activeCompanion || isSending || isAbilityPlaying || isRecording || isTranscribing} type="submit">
                 <Send size={17} />
                 {isSending ? "等待回复" : "发送"}
               </button>
@@ -3846,6 +3903,7 @@ function formatUsagePurpose(purpose: string) {
     chat_reply: "聊天回复",
     group_reply: "群聊回复",
     group_proactive: "群聊主动发言",
+    scene_reply: "场景中的回应",
     chat_regenerate: "重新生成",
     chat_complete_api: "补全 API",
     proactive_draft: "主动草稿",

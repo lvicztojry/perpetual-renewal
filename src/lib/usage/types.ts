@@ -14,6 +14,7 @@ export type ModelUsagePurpose =
   | "dream_feedback"
   | "dream_preview"
   | "group_reply"
+  | "scene_reply"
   | "group_proactive"
   | "other";
 

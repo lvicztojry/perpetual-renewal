@@ -50,6 +50,7 @@ export type UserExportSnapshot = {
   dreamWorkspaces: DreamState[];
   journey: Pick<import("@/lib/journey/types").JourneyState, "version" | "step" | "status" | "companionId" | "revision" | "courses">;
   groups: GroupState[];
+  scenes: Awaited<ReturnType<typeof import("@/lib/scenes/repository").listScenesForExport>>;
   memoryRevisions: MemoryRevisionRecord[];
   messageReadReceipts: Array<{ scope: "private" | "group"; threadId: string; messageId: string }>;
   modelUsageLogs: ModelUsageLog[];
