@@ -51,6 +51,7 @@ export type UserExportSnapshot = {
   journey: Pick<import("@/lib/journey/types").JourneyState, "version" | "step" | "status" | "companionId" | "revision" | "courses">;
   groups: GroupState[];
   scenes: Awaited<ReturnType<typeof import("@/lib/scenes/repository").listScenesForExport>>;
+  world: Awaited<ReturnType<typeof import("@/lib/world/repository").listWorldForExport>>;
   memoryRevisions: MemoryRevisionRecord[];
   messageReadReceipts: Array<{ scope: "private" | "group"; threadId: string; messageId: string }>;
   modelUsageLogs: ModelUsageLog[];

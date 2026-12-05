@@ -62,6 +62,7 @@ npm run qa:character-import
 npm run qa:dream
 npm run qa:groups
 npm run qa:journey
+npm run qa:world
 npm run qa:abilities
 npm run qa:vault
 npm run qa:auth

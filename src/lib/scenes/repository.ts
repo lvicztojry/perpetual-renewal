@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { shouldUseMemoryFallback } from "@/lib/persistence/memory-fallback";
 import { InMemoryRenewalRepository } from "@/lib/renewal/in-memory-repository";
+import { lockWorkspaceOwner } from "@/lib/users/lock-workspace-owner";
 import type { CompanionRecord, MemoryRecord } from "@/lib/renewal/types";
 import type { SceneView } from "./types";
 import { conflict, missing } from "./validation";
@@ -68,12 +69,7 @@ async function dbPeople(tx: Prisma.TransactionClient, userId: string): Promise<S
     memories: p.memories.map(m => ({ ...m, type: m.type.toLowerCase() as MemoryRecord["type"], status: "active", createdAt: m.createdAt.toISOString(), updatedAt: m.updatedAt.toISOString() })) }));
 }
 /** Prisma qualifies the configured schema. Explicit timestamp prevents @updatedAt evidence changes. */
-export async function lockSceneUser(tx: Prisma.TransactionClient, userId: string) {
-  const user = await tx.user.findUnique({ where: { id:userId }, select: { updatedAt:true } });
-  if (!user) throw missing();
-  const locked = await tx.user.updateMany({ where: { id:userId,updatedAt:user.updatedAt }, data: { updatedAt:user.updatedAt } });
-  if (locked.count !== 1) throw conflict();
-}
+export const lockSceneUser = (tx: Prisma.TransactionClient, userId: string) => lockWorkspaceOwner(tx, userId, { missing, conflict });
 export class PrismaSceneRepository implements SceneRepository {
   constructor(private readonly db = prisma) {}
   people(userId: string) { return this.db.$transaction(tx => dbPeople(tx, userId)); }

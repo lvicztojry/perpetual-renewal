@@ -10,6 +10,7 @@ import {
   Database,
   Edit3,
   LogIn,
+  Map as MapIcon,
   MessageCircle,
   Mic,
   Moon,
@@ -843,7 +844,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
         return;
       }
       // The rail (contacts, entry links, "想见谁") is the other half of the phone layout.
-        if (["people-list", "create-person", "lanterns-entry", "journey-entry", "open-groups", "open-chat-import", "open-people", "scenes-entry"].includes(target)) {
+        if (["people-list", "create-person", "lanterns-entry", "journey-entry", "open-groups", "open-chat-import", "open-people", "scenes-entry", "world-entry"].includes(target)) {
         setIsMobileConversation(false);
         return;
       }
@@ -2162,6 +2163,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
           <JourneyEntry />
           <StarterPackEntry guideAnchor="lanterns-entry" />
           <Link className="text-button" data-guide="scenes-entry" href="/scenes" title="创造场景，与想见的人相处"><Plus size={17} />想去哪里 · 场景</Link>
+          <Link className="text-button" data-guide="world-entry" href="/world" title="走进终焉之地，造物、挪移与修好旧物"><MapIcon size={17} />终焉之地</Link>
           <button aria-label="创建关系对象" className="text-button primary-action" data-guide="create-person" onClick={startCreateCompanion} type="button">
             <Plus size={17} />
             想见谁

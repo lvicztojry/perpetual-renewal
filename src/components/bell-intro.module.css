@@ -18,6 +18,10 @@
 }
 
 .intro:not([open]) { display: none; }
+/* A short ability scene must not swallow the next click: it plays as an overlay
+   over the world, while its own mute/skip buttons stay clickable. */
+.intro[data-short="true"][data-phase="playing"] { pointer-events: none; }
+.intro[data-short="true"][data-phase="playing"] .controls { pointer-events: auto; }
 .intro::backdrop { background: #191a18; }
 
 .film, .camera, .canvas, .artwork, .scene, .bellPosition, .bell, .dust, .vignette {

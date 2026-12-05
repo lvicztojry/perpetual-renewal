@@ -42,6 +42,16 @@ assert.deepEqual(await encryption.unseal(sealed, passwordKey, "account-a"), { va
 await assert.rejects(encryption.unseal(sealed, passwordKey, "account-b"));
 await assert.rejects(encryption.unseal(sealed, encryption.randomKey(), "account-a"));
 
+const codec = await load("native/src/runtime/codec.ts");
+const oldAccount = codec.encode({
+  renewalStore: { companions: [{ id: "legacy-companion" }], memories: [{ id: "legacy-memory" }] }
+});
+const oldSnapshot = await encryption.seal(oldAccount, passwordKey, "account-a");
+codec.hydrate(await encryption.unseal(oldSnapshot, passwordKey, "account-a"));
+assert.equal(globalThis.renewalStore.companions[0].id, "legacy-companion");
+assert.equal(globalThis.renewalStore.memories[0].id, "legacy-memory");
+assert.equal(globalThis.renewalWorldStore.size, 0, "older encrypted snapshots open with an empty world store");
+
 const parent = join(root, ".tmp-native-qa"); mkdirSync(parent, { recursive: true });
 const folder = mkdtempSync(join(parent, "sqlite-"));
 let db, second;

@@ -10,6 +10,7 @@ import {
 
 import { prisma } from "@/lib/prisma";
 import { cleanupPrismaSceneMember, lockSceneUser } from "@/lib/scenes/repository";
+import { cleanupPrismaWorldMember } from "@/lib/world/repository";
 import { applyPrismaMemoryChange } from "@/lib/memory/lifecycle-prisma";
 import { updateRelationshipRecordAfterMessage } from "./relationship-state-adapter";
 
@@ -187,6 +188,7 @@ export class PrismaRenewalRepository implements RenewalRepository {
       const existing = await tx.companion.findFirst({ where: { id:companionId,userId }, select:{ id:true } });
       if (!existing) return false;
       await cleanupPrismaSceneMember(tx,userId,companionId);
+      await cleanupPrismaWorldMember(tx,userId,companionId);
       await tx.companion.delete({ where:{ id:companionId } });
       return true;
     });

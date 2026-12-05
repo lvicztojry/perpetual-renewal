@@ -23,6 +23,7 @@ const steps = [
   ["Dream persona QA", ["run", "qa:dream"]],
   ["Group conversation QA", ["run", "qa:groups"]],
   ["Awakening journey QA", ["run", "qa:journey"]],
+  ["Pixel world QA", ["run", "qa:world"]],
   ["Ability presentation QA", ["run", "qa:abilities"]],
   ["Config/vault QA", ["run", "qa:vault"]],
   ["Password auth QA", ["run", "qa:auth"]],

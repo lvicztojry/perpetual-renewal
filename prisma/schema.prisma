@@ -96,6 +96,7 @@ model User {
   dreamWorkspaces          DreamWorkspace[]
   groupWorkspaces          GroupWorkspace[]
   sceneWorkspaces          SceneWorkspace[]
+  worldWorkspace           WorldWorkspace?
   messageReadReceipts      MessageReadReceipt[]
   journey                  UserJourney?
 }
@@ -402,6 +403,19 @@ model SceneWorkspace {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, clientRequestId])
+  @@index([userId])
+}
+
+// One 2D world per account. The document holds rooms, objects and events;
+// revision is the optimistic-concurrency token for every rules-checked action.
+model WorldWorkspace {
+  userId          String   @id
+  revision        Int
+  state           Json
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 

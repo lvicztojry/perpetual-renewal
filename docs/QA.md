@@ -29,6 +29,7 @@ npm run e2e 默认由托管服务启动 mock/memory；E2E_BASE_URL 复用服务�
 | 素材导入/人物提炼 | npm run qa:imports；npm run qa:character-import；tests/e2e/chat-character-import.spec.ts |
 | 入梦 | npm run qa:dream；tests/e2e/dream-flow.spec.ts |
 | 场景创造/共同经历 | npm run qa:scenes；npm run qa:scenes:native；tests/e2e/scenes-guide.spec.ts；逐个人物回应、重试、回顾记忆与账号隔离分别检查 |
+| 像素终焉之地 | `npm run qa:world`、`npm run qa:world:native`、`tests/e2e/world-flow.spec.ts`。检查地图与门、两种过水方式、旅程指引、家园新建与重进、木桌和聚餐、回顾筛选与私聊召回、同一对话重试、跨房间记忆权限，以及遭遇预告、撤离和被巡逻抓住后继续行走。行走的连点合并、回包重放与过门单步提交属于本项，需要真机手感时另行试玩。`npm run qa:scenes:postgres` 的隔离库专项包含世界旧存档、记忆事务回滚与并发确认。遭遇平衡另行试玩。 |
 | 群聊/留灯会/复读 | npm run qa:groups；tests/e2e/group-flow.spec.ts、group-reply-quality.spec.ts |
 | 初醒/进度/演出 | npm run qa:journey；JOURNEY_DATABASE_QA=1 npm run qa:journey:postgres；npm run qa:abilities；tests/e2e/journey-flow.spec.ts、bell-intro.spec.ts |
 | 认证/访问/凭据 | npm run qa:auth；npm run qa:auth-access；npm run qa:vault；tests/e2e/password-auth.spec.ts、settings-privacy.spec.ts |

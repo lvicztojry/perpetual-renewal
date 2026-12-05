@@ -29,13 +29,13 @@ const bootstrapUrl=url.toString();
 url.searchParams.set("schema", schema);
 const isolatedUrl = url.toString();
 let PrismaClient, prismaModule, bootstrap;
-const observed = new Map(["User", "Companion", "SceneWorkspace", "Memory"].map(t => [t,new Set()]));
+const observed = new Map(["User", "Companion", "SceneWorkspace", "WorldWorkspace", "Memory"].map(t => [t,new Set()]));
 function newClient() {
   assert.equal(new URL(isolatedUrl).searchParams.get("schema"),schema);
   const client = new PrismaClient({ datasources:{ db:{ url:isolatedUrl } }, log:[{ emit:"event",level:"query" }] });
   client.$on("query", event => {
     // Retain qualification only, never SQL, parameters, credentials or model data.
-    for (const m of event.query.matchAll(/"([^"]+)"\."(User|Companion|SceneWorkspace|Memory)"/g)) observed.get(m[2]).add(m[1]);
+    for (const m of event.query.matchAll(/"([^"]+)"\."(User|Companion|SceneWorkspace|WorldWorkspace|Memory)"/g)) observed.get(m[2]).add(m[1]);
   });
   return client;
 }
@@ -64,7 +64,9 @@ function runtime(client) {
   const { SceneService }=load("@/lib/scenes/service");
   const repository=load("@/lib/scenes/repository");
   const make = generate => new SceneService(new repository.PrismaSceneRepository(client),generate);
-  return { make,repository,renewal:new (load("@/lib/renewal/prisma-repository").PrismaRenewalRepository)() };
+  const { WorldService }=load("@/lib/world/service");
+  const { PrismaWorldRepository }=load("@/lib/world/repository");
+  return { make,repository,world:new WorldService(new PrismaWorldRepository(client)),renewal:new (load("@/lib/renewal/prisma-repository").PrismaRenewalRepository)() };
 }
 const fails=(fn,status) => assert.rejects(fn,e => e.status === status);
 let left,right,created=false,step="generate isolated native Prisma client";
@@ -222,9 +224,37 @@ try {
   assert.equal((await s1.get(a,raceScene.id)).turns.length,0);
   console.log("ok - production companion delete shares parent lock, clears derived history and blocks resurrection");
 
+  step="world creation, legacy save and transaction rollback";
+  const worlds=await Promise.all([one.world.read(a),two.world.read(a)]);
+  assert.equal(worlds.filter(result => result.created).length,1);
+  const initial=await left.worldWorkspace.findUniqueOrThrow({ where:{ userId:a } });
+  const oldWorld={ ...initial.state, version:1, x:70, events:[...initial.state.events, {
+    id:"postgres-world-meal", kind:"meal", text:"在木桌旁吃饭。", at:initial.state.updatedAt, roomId:"room-cabin", companionIds:[p.id]
+  }] };
+  await left.worldWorkspace.update({ where:{ userId:a }, data:{ state:oldWorld } });
+  const beforeWorld=(await one.world.read(a)).world;
+  assert.equal(beforeWorld.version,2);
+  assert.equal(beforeWorld.x,6);
+  assert.equal(beforeWorld.revision,initial.revision);
+  await left.$executeRawUnsafe(`CREATE FUNCTION "${schema}".reject_world_memory() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected world QA failure'; END $$`);
+  await left.$executeRawUnsafe(`CREATE TRIGGER reject_world_memory BEFORE INSERT ON "${schema}"."Memory" FOR EACH ROW EXECUTE FUNCTION "${schema}".reject_world_memory()`);
+  const worldConfirmation={ eventIds:["postgres-world-meal"] };
+  await assert.rejects(() => one.world.remember(a,worldConfirmation));
+  assert.deepEqual((await two.world.read(a)).world,beforeWorld);
+  assert.equal(await left.memory.count({ where:{ userId:a } }),0);
+  await left.$executeRawUnsafe(`DROP TRIGGER reject_world_memory ON "${schema}"."Memory"`);
+  await left.$executeRawUnsafe(`DROP FUNCTION "${schema}".reject_world_memory()`);
+  const confirmations=await Promise.all([one.world.remember(a,worldConfirmation),two.world.remember(a,worldConfirmation)]);
+  assert.deepEqual(confirmations.map(result => result.memories).sort(),[0,1]);
+  const memory=await left.memory.findUniqueOrThrow({ where:{ id:`world:postgres-world-meal:${p.id}` } });
+  assert.match(memory.content,/起始小屋.*在木桌旁吃饭/);
+  assert.equal(await left.memory.count({ where:{ userId:b } }),0);
+  console.log("ok - old WorldWorkspace can load; world confirmation rolls back atomically and concurrent retries add one memory");
+
   step="account cascade and configured-schema qualification";
   await left.user.delete({ where:{ id:a } });
   assert.equal(await right.sceneWorkspace.count({ where:{ userId:a } }),0);
+  assert.equal(await right.worldWorkspace.count({ where:{ userId:a } }),0);
   assert.equal(await right.memory.count({ where:{ userId:a } }),0);
   assert.deepEqual(await s2.get(b,foreignScene.id),foreignScene);
   for (const schemas of observed.values()) assert.deepEqual([...schemas],[schema]);

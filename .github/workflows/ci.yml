@@ -79,6 +79,9 @@ jobs:
       - name: Awakening journey QA
         run: npm run qa:journey
 
+      - name: Pixel world QA
+        run: npm run qa:world
+
       - name: Ability presentation QA
         run: npm run qa:abilities
 

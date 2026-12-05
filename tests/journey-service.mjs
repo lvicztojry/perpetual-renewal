@@ -48,6 +48,7 @@ const tx = {
   user: { findUnique: async ({ where }) => { assert(inside); return where.id === "alice" ? { id: "alice", updatedAt: new Date() } : null; } }
 };
 const stubs = {
+  "node:crypto": { randomUUID: () => crypto.randomUUID() },
   "@/lib/prisma": { prisma: { userJourney: tx.userJourney, $transaction: async (fn, options) => {
     assert.equal(options.isolationLevel, "Serializable");
     if (serializationFailures-- > 0) throw Object.assign(new Error("retry"), { code: "P2034" });

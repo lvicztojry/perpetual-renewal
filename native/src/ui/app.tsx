@@ -8,6 +8,7 @@ import { PersonalAccount } from "@/components/personal-account";
 import { EchoesGallery } from "@/components/echoes-gallery";
 import { ChatCharacterCreatePage } from "@/components/chat-character-create-page";
 import { SceneWorkspace } from "@/components/scene-workspace";
+import { WorldWorkspace } from "@/components/world/world-workspace";
 import StoryPage from "../../../src/app/story/page";
 import { BellIntro } from "@/components/bell-intro";
 import { getUserProfile, type UserProfile } from "@/lib/users/profile";
@@ -109,6 +110,7 @@ export function App() {
   else if (path === "/story") content = <StoryPage/>;
   else if (path === "/create-from-chat") content = <ChatCharacterCreatePage/>;
   else if (path === "/scenes" || path.startsWith("/scenes/")) content = <SceneWorkspace key={path} userId={session.userId} sceneId={path.startsWith("/scenes/") ? decodeURIComponent(path.slice(8)) : undefined}/>;
+  else if (path === "/world") content = <WorldWorkspace key={path} userId={session.userId}/>;
   else if (path.startsWith("/dream/")) content = <DreamWorkspace companionId={decodeURIComponent(path.slice(7))}/>;
   else if (path === "/groups" || path.startsWith("/groups/")) content = <GroupWorkspace key={path} userId={session.userId} groupId={path.startsWith("/groups/") ? decodeURIComponent(path.slice(8)) : undefined}/>;
   else content = <RenewalWorkspace userId={session.userId} signedIn/>;

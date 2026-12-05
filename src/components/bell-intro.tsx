@@ -158,10 +158,23 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
   useEffect(() => {
     if (phase === "hidden") return;
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    // A short heard-ability scene is an effect, not a stop: shown non-modally so
+    // the world underneath keeps taking clicks. Only the full intros block input.
+    const nonModal = request.short && phase === "playing";
+    if (dialog) {
+      // A full scene queued behind a short one has to take input back, so the
+      // modal state is compared, not just open/closed.
+      const isModal = dialog.matches(":modal");
+      if (!dialog.open || isModal === nonModal) {
+        if (dialog.open) dialog.close();
+        if (nonModal) dialog.show(); else dialog.showModal();
+      }
+    }
+    // The effect controls take no focus: the click that caused this scene belongs
+    // to the page underneath, and pulling focus to a skip button breaks it.
     if (phase === "ready") enterRef.current?.focus();
-    else muteRef.current?.focus();
-  }, [phase, run]);
+    else if (!nonModal) muteRef.current?.focus();
+  }, [phase, run, request.short]);
 
   useEffect(() => {
     if (phase !== "playing") return;
@@ -186,6 +199,9 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
   }
 
   const dream = request.kind === "dream";
+  // 生生不息 is the only ability that shows a person: the heard abilities keep
+  // the bell and the screen, so their intro never borrows the silhouette scene.
+  const renewal = request.kind === "renewal";
   const ability = ABILITY_CATALOG[request.kind];
   const caption = ability.caption;
   return (
@@ -221,7 +237,7 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
                 <div className={styles.memories}><i /><i /><i /></div>
                 <div className={styles.door}><div className={styles.doorLeaf} /></div>
                 <div className={styles.dreamVeil} />
-              </> : <div className={styles.birth}><div className={styles.orb} /><RenewalSilhouette className={styles.silhouette} /></div>}
+              </> : renewal ? <div className={styles.birth}><div className={styles.orb} /><RenewalSilhouette className={styles.silhouette} /></div> : null}
               <div className={styles.dust} />
             </div>
           </div>

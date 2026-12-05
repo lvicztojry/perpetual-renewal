@@ -4,6 +4,7 @@ import { DEMO_USER_ID } from "@/lib/renewal/types";
 import { deleteDreamWorkspaces } from "@/lib/dream/repository";
 import { deleteGroupsForAccount } from "@/lib/groups/repository";
 import { deleteMemoryScenesForAccount } from "@/lib/scenes/repository";
+import { deleteMemoryWorldForAccount } from "@/lib/world/repository";
 import { clearMemoryHistory } from "@/lib/memory/lifecycle";
 import { clearMessageReadReceipts } from "@/lib/sync/read-receipts-core";
 
@@ -192,6 +193,7 @@ async function deleteFallbackAccount(userId: string): Promise<DeleteAccountSumma
 
   clearMemoryHistory(userId);
   deleteMemoryScenesForAccount(userId);
+  deleteMemoryWorldForAccount(userId);
   clearMessageReadReceipts(userId);
 
   stores.renewalCredentialStore?.delete(userId);

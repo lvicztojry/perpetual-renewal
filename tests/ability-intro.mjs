@@ -15,9 +15,13 @@ const catalog = load("../src/lib/ability-catalog.ts");
 const events = load("../src/lib/ability-events.ts");
 
 test("only renewal sees; other registered and future factory captions hear", () => {
-  assert.deepEqual(Object.keys(catalog.ABILITY_CATALOG), ["renewal", "dream"]);
+  assert.deepEqual(Object.keys(catalog.ABILITY_CATALOG), ["renewal", "dream", "origin", "shift", "craft", "leap"]);
   assert.equal(catalog.ABILITY_CATALOG.renewal.caption, "我看到了【生生不息】的激荡");
   assert.equal(catalog.ABILITY_CATALOG.dream.caption, "我听到了【入梦】的回响");
+  assert.equal(catalog.ABILITY_CATALOG.origin.caption, "我听到了【原物】的回响");
+  assert.equal(catalog.ABILITY_CATALOG.shift.caption, "我听到了【挪移】的回响");
+  assert.equal(catalog.ABILITY_CATALOG.craft.caption, "我听到了【巧物】的回响");
+  assert.equal(catalog.ABILITY_CATALOG.leap.caption, "我听到了【跃迁】的回响");
   assert.equal(catalog.createHeardAbility("测试能力", "仅测试").caption, "我听到了【测试能力】的回响");
   for (const invalid of ["toString", "__proto__", "future", null, 0]) assert.equal(catalog.isAbilityKind(invalid), false);
   for (const kind of Object.keys(catalog.ABILITY_CATALOG)) assert.equal(catalog.isAbilityKind(kind), true);

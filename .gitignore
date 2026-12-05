@@ -51,3 +51,7 @@ site/dist/
 
 # Android 安装包解包检查临时目录
 .tmp-apkcheck/
+
+# 美术重绘时的临时捕获、参考图与素材库页面（截图只在本机目视，不进仓库）
+.tmp-art-check/
+.tmp-oga-*.html

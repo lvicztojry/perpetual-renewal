@@ -33,7 +33,8 @@ type PersistenceErrorContext =
   | "renewal"
   | "safety"
   | "usage"
-  | "workspace";
+  | "workspace"
+  | "world";
 
 const contextMessages: Record<PersistenceErrorContext, string> = {
   auth: "数据库暂时不可用，登录状态无法确认。请稍后重试；如果你正在本地开发，请检查 DATABASE_URL 是否可连接。",
@@ -43,7 +44,8 @@ const contextMessages: Record<PersistenceErrorContext, string> = {
   renewal: "数据库暂时不可用，本次关系、消息或记忆操作没有保存成功。请稍后重试。",
   safety: "数据库暂时不可用，安全检查审计没有保存成功。请稍后重试。",
   usage: "数据库暂时不可用，暂时无法读取模型调用日志。请稍后重试。",
-  workspace: "数据库暂时不可用，关系工作台无法读取持久化数据。请稍后重试。"
+  workspace: "数据库暂时不可用，关系工作台无法读取持久化数据。请稍后重试。",
+  world: "数据库暂时不可用，像素世界无法读取或保存。请稍后重试。"
 };
 
 export function persistenceUnavailableResponse(

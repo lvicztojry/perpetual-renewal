@@ -17,6 +17,8 @@
     "qa:groups": "node tests/group-reply-quality.mjs && node tests/group-generation.mjs && node tests/group-service.mjs && node tests/starters.mjs",
     "qa:journey": "node tests/journey-service.mjs && node tests/journey-scenes.mjs",
     "qa:scenes": "node tests/scenes-service.mjs",
+    "qa:world": "node tests/world-sprites.mjs && node tests/world-areas.mjs && node tests/world-rules.mjs && node tests/world-service.mjs",
+    "qa:world:native": "node tests/world-browser.mjs",
     "qa:scenes:native": "node tests/scenes-browser.mjs",
     "qa:scenes:postgres": "node tests/scenes-postgres.mjs",
     "qa:journey:postgres": "node tests/journey-postgres.mjs",
