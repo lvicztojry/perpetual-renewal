@@ -25,9 +25,14 @@ export type WorldDoor = {
   /**
    * Optional milestone gate, checked by the rules before travelling. `onTile`
    * means the item has to stand on that exact tile (a lamp on its stand), not
-   * merely be carried.
+   * merely be carried. A `templateId` on that tile looks in another place, which
+   * is how a door reached from elsewhere can still wait on the plaza's lamp.
    */
-  requires?: { itemId?: string; ability?: WorldAbilityId; onTile?: { x: number; y: number } };
+  requires?: {
+    itemId?: string;
+    ability?: WorldAbilityId;
+    onTile?: { x: number; y: number; templateId?: string };
+  };
   /** Readable refusal when the gate is not met. */
   lockedHint?: string;
 };
@@ -108,9 +113,11 @@ export const ROOM_TEMPLATES: Record<WorldRoomTemplate["id"], WorldRoomTemplate> 
     crossings: [{ from: { x: 4, y: 4 }, to: { x: 4, y: 4 } }],
     doors: [
       { x: 6, y: 9, to: "cabin", entry: { x: 6, y: 7 } },
-      { x: 7, y: 0, to: "street", entry: { x: 7, y: 1 } },
-      // East door: back out to the region's station facade.
-      { x: 13, y: 4, to: "oldcity", entry: { x: 49, y: 12 }, art: "door" }
+      // North door: the old street is north of the station, so you arrive at its
+      // south edge — and the street's south door brings you back to this one.
+      { x: 7, y: 0, to: "street", entry: { x: 6, y: 8 } },
+      // East door: back out to the region's station facade, onto its front step.
+      { x: 13, y: 4, to: "oldcity", entry: { x: 47, y: 12 }, art: "door" }
     ],
     entry: { x: 6, y: 8 }
   },
@@ -137,8 +144,12 @@ export const ROOM_TEMPLATES: Record<WorldRoomTemplate["id"], WorldRoomTemplate> 
     ],
     crossings: [],
     doors: [
-      { x: 6, y: 9, to: "station", entry: { x: 6, y: 8 } },
-      { x: 7, y: 0, to: "plaza", entry: { x: 7, y: 1 } }
+      // South door: back to the station, arriving just inside the station's north
+      // door — the edge of the station you actually left from.
+      { x: 6, y: 9, to: "station", entry: { x: 7, y: 1 } },
+      // North door: the plaza, arriving at the bottom of it so the way back is the
+      // door you just came through.
+      { x: 7, y: 0, to: "plaza", entry: { x: 6, y: 9 } }
     ],
     entry: { x: 6, y: 8 }
   },
@@ -162,10 +173,14 @@ export const ROOM_TEMPLATES: Record<WorldRoomTemplate["id"], WorldRoomTemplate> 
     spawns: [],
     crossings: [],
     doors: [
-      { x: 6, y: 10, to: "street", entry: { x: 6, y: 8 } },
+      // The south door is the street's north door: the street is south of the
+      // plaza, so you arrive at the bottom of the plaza, the side you came in by.
+      { x: 6, y: 10, to: "street", entry: { x: 7, y: 1 } },
       {
+        // The lamp on the stand is checked in the plaza, wherever the player now
+        // stands: a door that waits for a milestone should not demand the walk back.
         x: 7, y: 0, to: "hill", entry: { x: 7, y: 1 },
-        requires: { itemId: "fixed_lamp", onTile: PLAZA_LAMP_STAND },
+        requires: { itemId: "fixed_lamp", onTile: { ...PLAZA_LAMP_STAND, templateId: "plaza" } },
         lockedHint: "北面的山门摸黑推不开。把修好的灯放到广场中央的灯座上，再试一次。"
       },
       // East wall: the way out into the free-exploration region.
@@ -178,23 +193,28 @@ export const ROOM_TEMPLATES: Record<WorldRoomTemplate["id"], WorldRoomTemplate> 
     name: "后山草坡",
     tease: "能看见整座旧城的坡",
     grid: [
-      "############",
+      "#######D####",
       "#....cc....#",
       "#..,,cc,,..#",
       "#.,,,cc,,,.#",
-      "#.,,,~~,,,.#",
+      "#.,,,~~,,,D#",
       "#.,,,~~,,,.#",
       "#.,,,cc,,,.#",
       "#..,,cc,,..#",
       "#....cc....#",
-      "######D#####"
+      "############"
     ],
     spawns: [
       { itemId: "stone", x: 9, y: 7, state: "on-floor" },
       { itemId: "bench", x: 2, y: 2, state: "on-floor" }
     ],
     crossings: [],
-    doors: [{ x: 6, y: 9, to: "plaza", entry: { x: 6, y: 8 } }],
+    // The plaza's north gate is the door you came in by (north wall), so the way
+    // on is the east door: the hill path down into the free-exploration region.
+    doors: [
+      { x: 7, y: 0, to: "plaza", entry: { x: 7, y: 1 } },
+      { x: 10, y: 4, to: "oldcity", entry: { x: 68, y: 20 }, art: "door" }
+    ],
     entry: { x: 6, y: 8 }
   },
   room: {

@@ -170,7 +170,10 @@ assert.equal(lampInPlaza.inventory.fixed_lamp ?? 0, 0, "the lamp leaves the hand
 assert.ok(lampInPlaza.objects.some(o => o.itemId === "fixed_lamp" && o.roomId === "room-plaza" && o.x === stand.x && o.y === stand.y));
 const toHill = rules.move(at(lampInPlaza, 7, 1), "up");
 assert.equal(toHill.state.roomId, "room-hill", "a lamp standing on the plaza opens the hill gate");
-assert.equal(rules.move(at(toHill.state, 6, 8), "down").state.roomId, "room-plaza", "the hill leads back to the plaza");
+// The hill came in by its north wall (the plaza's gate), so the way back is the
+// door you came through, and the hill's other door is the path into the region.
+assert.equal(rules.move(at(toHill.state, 7, 1), "up").state.roomId, "room-plaza", "the hill leads back to the plaza");
+assert.equal(rules.move(at(toHill.state, 9, 4), "right").state.roomId, "room-oldcity", "the hill path opens the region");
 
 // 10. The old street's gap can be bridged with a stone, keeping its id.
 const gap = maps.STREET_GAP_TILE;
@@ -341,18 +344,21 @@ assert.equal(types.isWorldAbility("toString"), false);
   expectError(() => rules.applyAction(fighting, { kind: "leap", anchorId: "oldcity:west" }), "world_encounter_active");
 }
 
-// 17. The two facade doors lead into the interiors, and the interiors lead back.
+// 17. The two facade doors lead into the interiors, landing beside the side door
+// that leads back out of the building.
 {
   let state = rules.enterTemplate(rules.createInitialWorld("alice"), "oldcity");
   const cabinDoor = { ...state, x: 14, y: 16 };
   const inside = rules.applyAction(cabinDoor, { kind: "sync", x: 14, y: 15, facing: "up" });
   assert.equal(inside.rooms.find(room => room.id === inside.roomId).templateId, "cabin", "the cabin facade opens the cabin");
+  assert.deepEqual([inside.x, inside.y], [1, 4], "the facade lands beside the cabin's west door");
   const back = rules.applyAction(inside, { kind: "sync", x: 0, y: 4, facing: "left" });
   assert.equal(back.rooms.find(room => room.id === back.roomId).templateId, "oldcity", "the cabin's west door leads back out");
   state = rules.enterTemplate(state, "oldcity");
   const stationDoor = { ...state, x: 47, y: 12 };
   const station = rules.applyAction(stationDoor, { kind: "sync", x: 47, y: 11, facing: "up" });
   assert.equal(station.rooms.find(room => room.id === station.roomId).templateId, "station", "the station facade opens the station");
+  assert.deepEqual([station.x, station.y], [12, 4], "the facade lands beside the station's east door");
 }
 
 console.log("world rules: doors across five places, pathing, bridging, abilities, guides, anchors, legacy saves, memory gate and encounter passed.");

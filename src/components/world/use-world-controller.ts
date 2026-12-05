@@ -10,10 +10,21 @@ import { ABILITY_INTRO_KIND, WORLD_ABILITIES, type WorldAbilityId, type WorldSta
 const DIRS_ORDER: Direction[] = ["up", "down", "left", "right"];
 /** One tile the player stepped onto, in the room they stepped in. */
 type WalkStep = { x: number; y: number; facing: Direction };
+/** One click-to-walk plan: shown at once, sent once, replaced by a newer click. */
+type RoutePlan = {
+  base: WorldView;
+  steps: WalkStep[];
+  /** First tile of the plan, drawn at once when the plan crosses a door. */
+  preview: { x: number; y: number; facing: Direction } | null;
+  /** A newer click replaced this plan, so it is never sent. */
+  dropped: boolean;
+};
 /** How long a burst of walking waits before it is sent as one server action. */
 const WALK_FLUSH_MS = 220;
 /** The server accepts at most this many steps in one path. */
 const WALK_BATCH_LIMIT = 128;
+/** How long a click's first step shows before a newer click may replace it. */
+const ROUTE_FRAME_MS = 120;
 
 export type WorldPerson = { id: string; name: string; speakingStyle: string };
 export type WorldPayload = { world: WorldView; companions: WorldPerson[]; created: boolean };
@@ -42,6 +53,11 @@ export function useWorldController(userId?: string) {
   // A walk reserves its place on this same tail, so a pick after it waits.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const walkLaterRef = useRef<() => void>(() => {});
+  // The newest click plan, the timer that draws its first step, and whether the
+  // shown world already includes a saved route (so a draft must not overwrite it).
+  const latestRoute = useRef<RoutePlan | null>(null);
+  const drawTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncSent = useRef(false);
   const enqueue = useCallback(<T,>(run: () => Promise<T>): Promise<T> => {
     const next = queue.current.then(run, run);
     queue.current = next.then(() => undefined, () => undefined);
@@ -63,7 +79,11 @@ export function useWorldController(userId?: string) {
   // The save a burst is waiting on, so an action can wait for it without asking.
   const inflight = useRef<Promise<void> | null>(null);
 
-  const accept = useCallback((value: WorldView) => { worldRef.current = value; setWorld(value); }, []);
+  const accept = useCallback((value: WorldView) => {
+    worldRef.current = value;
+    setWorld(value);
+    syncSent.current = true;
+  }, []);
 
   /**
    * Re-apply steps pressed while a save was on the wire, so the reply to that
@@ -98,6 +118,8 @@ export function useWorldController(userId?: string) {
     // Steps already shown are about to be replaced by the server's truth.
     pendingWalk.current = [];
     baseWorld.current = null;
+    syncSent.current = true;
+    if (latestRoute.current) { latestRoute.current.dropped = true; latestRoute.current = null; }
     if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
     setBusy("load"); setError("");
     try {
@@ -113,6 +135,7 @@ export function useWorldController(userId?: string) {
   // stored under the save they belong to and dropped if the server has moved on.
   useEffect(() => () => {
     if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
+    if (drawTimer.current !== null) { clearTimeout(drawTimer.current); drawTimer.current = null; }
   }, []);
 
   useEffect(() => {
@@ -153,7 +176,9 @@ export function useWorldController(userId?: string) {
         // Steps pressed while this save was on the wire are newer than the reply:
         // replay them onto it instead of snapping the character back to the save.
         const later = pendingWalk.current;
-        accept(later.length ? replaySteps(server, later) : server);
+        // A retired draft (its plan was replaced by a newer click) is the newest
+        // thing on screen: the reply is older, so it is not adopted.
+        if (syncSent.current) accept(later.length ? replaySteps(server, later) : server);
         if (later.length) baseWorld.current = server;
       }
     } catch (failure) {
@@ -161,6 +186,8 @@ export function useWorldController(userId?: string) {
         // A refused or stale step means the local picture is wrong: re-read instead
         // of leaving the character somewhere the server does not agree with.
         if (failure instanceof WorldUiError && failure.code !== "world_conflict") setNotice(failure.message);
+        // A refusal means the shown picture is wrong; the reload below replaces it.
+        syncSent.current = true;
         pendingWalk.current = [];
         baseWorld.current = null;
         await load();
@@ -312,7 +339,37 @@ export function useWorldController(userId?: string) {
     void flushWalkNowRef.current();
   }, [accept, walkLater]);
 
-  /** Send a walked route as one `path` action and adopt whatever the server says. */
+  /** A draft of a route already sent has no effect but would cancel the next one. */
+  const updateDraft = useCallback<React.Dispatch<React.SetStateAction<WorldView | null>>>((next) => {
+    if (syncSent.current) return;
+    setWorld(next);
+  }, []);
+
+  /**
+   * Draw one walking frame towards the first tile of a plan, so a click moves the
+   * character at once instead of only when the server answers. Nothing is saved:
+   * the plan is already queued. The pause keeps two plans sent in one frame from
+   * both running and both saving.
+   */
+  const requestDraw = useCallback(() => {
+    if (drawTimer.current !== null) return;
+    drawTimer.current = setTimeout(() => {
+      drawTimer.current = null;
+      const plan = latestRoute.current;
+      if (!plan || !plan.preview) return;
+      // The preview is newer than any reply still on the wire; that reply is not
+      // allowed to pull the character back to the save it belongs to.
+      syncSent.current = false;
+      updateDraft(current => current ? { ...current, x: plan.preview!.x, y: plan.preview!.y, facing: plan.preview!.facing } : current);
+    }, ROUTE_FRAME_MS);
+  }, [updateDraft]);
+
+  /**
+   * A click route is a plan, not a walk: every step goes onto the same local draft
+   * at once, so a second click replaces the first instead of queuing behind it,
+   * and only the newest plan is ever sent. The first tile shows at once; the
+   * server confirms the whole plan a moment later.
+   */
   const syncRoute = useCallback((base: WorldView, route: { x: number; y: number }[]) => {
     const steps: WalkStep[] = [];
     let x = base.x, y = base.y;
@@ -330,32 +387,43 @@ export function useWorldController(userId?: string) {
       if (!result.moved || result.state.roomId !== base.roomId) { crossesDoor = true; break; }
       simulated = { ...simulated, ...result.state };
     }
-    if (!crossesDoor) accept({ ...base, x: simulated.x, y: simulated.y, facing: simulated.facing });
-    // The route joins the queue: any steps already walked are saved first, then
-    // the whole route goes as its own idempotent action, sent with the revision
-    // the walk actually starts from.
+    if (!crossesDoor) updateDraft({ ...base, x: simulated.x, y: simulated.y, facing: simulated.facing });
+    // A newer click replaces whatever plan was still waiting to be sent.
+    if (latestRoute.current) latestRoute.current.dropped = true;
+    const plan: RoutePlan = { base, steps, preview: steps[0] ? { ...steps[0] } : null, dropped: false };
+    latestRoute.current = plan;
+    // Show the first step at once, even when the plan crosses a door.
+    if (crossesDoor) requestDraw();
+    // The plan joins the queue: any steps already walked are saved first, then the
+    // whole route goes as its own idempotent action, sent with the revision the
+    // walk actually starts from.
     enqueue(async () => {
       // The route was computed from the position shown, so the walk still waiting
       // to be saved is sent first; its answer then carries the newer revision.
       if (!(await settleWalk())) return;
+      // A newer click replaced this plan while it waited; that plan is the one sent.
+      if (plan.dropped) return;
+      if (latestRoute.current === plan) latestRoute.current = null;
       const current = worldRef.current;
       if (!current || current.roomId !== base.roomId) return;
-      const controller = new AbortController(); abort.current = controller;
+      // A click is sent through the same burst as keyboard steps, not as a second
+      // request beside it: two senders racing for one revision is what made a
+      // click just after walking come back "already updated elsewhere" and lose
+      // the click.
       setBusy("walk"); setError("");
+      syncSent.current = true;
+      pendingWalk.current = steps.map(step => ({ ...step }));
+      baseWorld.current = current;
       try {
-        const data = await readJson("/api/world", controller, { actionId: createClientId(), revision: current.revision, action: { kind: "path", steps } });
-        if (!mounted.current || controller.signal.aborted) return;
-        accept((data as { world: WorldView }).world);
-      } catch (failure) {
-        if (!controller.signal.aborted) {
-          if (failure instanceof WorldUiError && failure.code !== "world_conflict") setNotice(failure.message);
-          await load();
-        }
+        // The click joins the burst: a save already on the wire picks it up, and
+        // this waits until nothing is left, so a busy label never lies.
+        await settleWalk();
       } finally {
-        if (mounted.current && !controller.signal.aborted) setBusy(null);
+        if (mounted.current) setBusy(null);
       }
     });
-  }, [accept, enqueue, load, readJson, settleWalk]);
+  }, [enqueue, requestDraw, settleWalk, updateDraft]);
+
 
   /**
    * Walking to a tile several squares away steps there one square at a time, so

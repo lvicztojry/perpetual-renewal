@@ -146,6 +146,25 @@ function drawPlaceRing(ctx: CanvasRenderingContext2D, x: number, y: number, fram
   ctx.restore();
 }
 
+/**
+ * A door's light marks the way in. It is drawn from the doorway itself, so it also
+ * shows on the player's side of a wall the door is cut into.
+ */
+function drawDoorLight(ctx: CanvasRenderingContext2D, x: number, y: number, frame: number) {
+  const pulse = 0.6 + 0.4 * (Math.sin(frame / 16) * 0.5 + 0.5);
+  const gradient = ctx.createRadialGradient(x + TILE / 2, y + TILE / 2, 1, x + TILE / 2, y + TILE / 2, TILE * 1.15);
+  gradient.addColorStop(0, `rgba(255, 226, 160, ${0.26 * pulse})`);
+  gradient.addColorStop(1, "rgba(255, 200, 130, 0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(x - TILE / 2, y - TILE / 2, TILE * 2, TILE * 2);
+  ctx.strokeStyle = `rgba(255, 226, 160, ${0.40 + 0.35 * pulse})`;
+  ctx.lineWidth = 1;
+  // A little arc over the top of the doorway, like light spilling out of it.
+  ctx.beginPath();
+  ctx.arc(x + TILE / 2, y + TILE / 2, TILE / 2 + 1, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
+}
+
 function tileSprite(kind: TileKind, wave: number) {
   if (kind === "water") return wave % 2 ? WATER_SPRITE_B : TILE_SPRITES.water;
   return TILE_SPRITES[kind as keyof typeof TILE_SPRITES] ?? TILE_SPRITES.void;
@@ -256,7 +275,10 @@ export function drawWorld(
   }
 
   // Every door is drawn over the wall tile it sits in, in the art the map asked for.
+  // A door that is a real portal gets a light of its own first, so the way in is
+  // visible from a few tiles away on a dark wall as well as on a bright floor.
   for (const door of template.doors) {
+    drawDoorLight(ctx, door.x * TILE, door.y * TILE, frame);
     const art = door.art === "arch" ? ARCH_DOOR_SPRITE : door.art === "stairs" ? STAIRS_DOOR_SPRITE : DOOR_SPRITE;
     ctx.drawImage(spriteCanvas(art), door.x * TILE, door.y * TILE);
   }

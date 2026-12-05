@@ -44,7 +44,7 @@ export const OLD_CITY: AreaTemplate = {
     " #WaaaaaaaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
     " #WaaaaaaaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
     " #WaaaaaaaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
-    " #Wa====aaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaac,,aaaaaaaaaaaaaaW# ",
+    " #Wa====aaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaac,,aaaaaaaaaaaaaaD# ",
     " #Wa===cccccccccccccccccccccccccccFDFFccccccccccccccccccccaaaaaaaaaaaW# ",
     " #Wa===cccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaW# ",
     " #Wa===cccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaW# ",
@@ -83,8 +83,13 @@ export const OLD_CITY: AreaTemplate = {
   // portals: each walks into the interior the facade stands for.
   doors: [
     { x: 4, y: 22, to: "plaza", entry: { x: 12, y: 5 }, art: "stairs" },
-    { x: 14, y: 15, to: "cabin", entry: { x: 6, y: 7 }, art: "door" },
-    { x: 47, y: 11, to: "station", entry: { x: 6, y: 8 }, art: "door" }
+    // A facade door lands you just inside the room's own side door, so the way
+    // back out is the door behind you — the front door of the building.
+    { x: 14, y: 15, to: "cabin", entry: { x: 1, y: 4 }, art: "door" },
+    { x: 47, y: 11, to: "station", entry: { x: 12, y: 4 }, art: "door" },
+    // The hill path opens in the east wall, between the ash field and the shelf
+    // of ground by the dead screen.
+    { x: 69, y: 20, to: "hill", entry: { x: 9, y: 4 }, art: "door" }
   ],
   entry: { x: 5, y: 22 }
 };

@@ -75,12 +75,30 @@ for (let y = 0; y < height; y += 1) {
 // 3. Every door leads somewhere real and has a way back. A region portal may sit
 // on walkable ground; a room door always sits in a wall. The home `room` template
 // is exempt: it is created by `room:create`, not reached by a door.
+//
+// A door also lands you on the side you entered from: the tile you arrive on is
+// next to the door that leads back, so step back onto it and you are where you
+// came from. Far landings were the reason a player entering from the north still
+// found the way back on the south.
 for (const area of Object.values(atlas.AREAS).filter(item => item.id !== "room")) {
   for (const door of area.doors) {
     assert.ok(atlas.areaOf(door.to), `${area.id} door -> ${door.to} exists`);
     const target = atlas.areaOf(door.to);
     assert.ok(maps.isWalkable(maps.tileAt(target, door.entry.x, door.entry.y)), `${area.id} -> ${door.to} entry is walkable`);
-    assert.ok(maps.backDoor(target, area.id), `${door.to} has a door back to ${area.id}`);
+    const back = maps.backDoor(target, area.id);
+    assert.ok(back, `${door.to} has a door back to ${area.id}`);
+    // A room reached through a door lands you just inside it; a room you enter
+    // from a building facade lands beside the side door that leads back out.
+    // Regions may have more than one door to the same place (the hill path and
+    // the plaza's east arch both open the region), so use the nearest one.
+    const near = target.doors.filter(item => item.to === area.id)
+      .map(item => ({ item, away: Math.abs(item.x - door.entry.x) + Math.abs(item.y - door.entry.y) }))
+      .sort((a, b) => a.away - b.away)[0];
+    if (target.kind === "room" && back) {
+      // Rooms are small: the landing tile must at least be reachable from the door
+      // it leads back through.
+      assert.ok(near.away <= 2, `${area.id} -> ${door.to} lands near the door back (${near.away} tiles away)`);
+    }
     const char = area.grid[door.y][door.x];
     if (area.kind === "room") assert.equal(char, "D", `${area.id} door ${door.x},${door.y} sits in a wall`);
     else assert.ok(["D", "#"].includes(char) || maps.isWalkable(maps.tileAt(area, door.x, door.y)), `${area.id} portal ${door.x},${door.y} sits on a wall or the ground`);
@@ -252,8 +270,13 @@ for (const facade of FACADES) {
   assert.ok(portal, `${facade.template} facade has a portal at ${facade.door.x},${facade.door.y}`);
   assert.equal(portal.to, facade.template, `the ${facade.template} facade opens that room`);
   assert.ok(maps.isWalkable(maps.tileAt(region, facade.front.x, facade.front.y)), `${facade.template} has walkable ground before its door`);
-  assert.ok(maps.isWalkable(maps.tileAt(atlas.areaOf(facade.template), portal.entry.x, portal.entry.y)), `the ${facade.template} entry is walkable inside`);
-  assert.ok(maps.backDoor(atlas.areaOf(facade.template), REGION_ID), `${facade.template} has a door back to the region`);
+  const room = atlas.areaOf(facade.template);
+  assert.ok(maps.isWalkable(maps.tileAt(room, portal.entry.x, portal.entry.y)), `the ${facade.template} entry is walkable inside`);
+  // The landing tile is just inside the side door that leads back out, so the way
+  // out of the room is the tile behind you rather than a walk across the room.
+  const sideDoor = maps.backDoor(room, REGION_ID);
+  assert.ok(sideDoor, `${facade.template} has a door back to the region`);
+  assert.equal(Math.abs(sideDoor.x - portal.entry.x) + Math.abs(sideDoor.y - portal.entry.y), 1, `${facade.template} lands beside its side door`);
 }
 
 // 11. Teleport anchors: known, on walkable ground, never on a door, and the two

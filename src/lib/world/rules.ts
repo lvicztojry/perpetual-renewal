@@ -114,13 +114,20 @@ export function doorLocked(state: WorldState, door: WorldDoor): string | null {
   if (requires.ability && !state.abilities.includes(requires.ability)) return door.lockedHint ?? "这扇门还打不开。";
   if (requires.itemId) {
     // A gate on a named tile (a lamp stand) needs the item standing there. A gate
-    // without one accepts the item carried or already lying in this room.
+    // without one accepts the item carried or already lying in this room. A tile
+    // may name another place, so a door reached from elsewhere still waits on it.
     const onTile = requires.onTile;
-    const ready = onTile
-      ? state.objects.some(o => o.itemId === requires.itemId && o.roomId === state.roomId && o.x === onTile.x && o.y === onTile.y)
-      : (state.inventory[requires.itemId] ?? 0) > 0 ||
+    if (onTile) {
+      const room = onTile.templateId
+        ? state.rooms.find(r => r.templateId === onTile.templateId) ?? null
+        : state.rooms.find(r => r.id === state.roomId) ?? null;
+      const ready = room !== null && state.objects.some(o => o.itemId === requires.itemId && o.roomId === room.id && o.x === onTile.x && o.y === onTile.y);
+      if (!ready) return door.lockedHint ?? "还差一件事。";
+    } else {
+      const ready = (state.inventory[requires.itemId] ?? 0) > 0 ||
         state.objects.some(o => o.roomId === state.roomId && o.itemId === requires.itemId);
-    if (!ready) return door.lockedHint ?? "还差一件事。";
+      if (!ready) return door.lockedHint ?? "还差一件事。";
+    }
   }
   return null;
 }

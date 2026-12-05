@@ -20,6 +20,8 @@ export type WorldAnchor = {
 
 export const ANCHORS: WorldAnchor[] = [
   { id: "oldcity:west", templateId: "oldcity", x: 6, y: 24, name: "西阶锚点", where: "旧城环 · 西阶" },
+  { id: "oldcity:cabin", templateId: "oldcity", x: 14, y: 17, name: "小屋前锚点", where: "旧城环 · 起始小屋门前" },
+  { id: "oldcity:station", templateId: "oldcity", x: 47, y: 13, name: "车站前锚点", where: "旧城环 · 旧车站门前" },
   { id: "oldcity:ring", templateId: "oldcity", x: 35, y: 23, name: "巨钟广场锚点", where: "旧城环 · 钟楼南" },
   { id: "oldcity:rail", templateId: "oldcity", x: 40, y: 10, name: "断轨月台锚点", where: "旧城环 · 北面月台" },
   { id: "oldcity:east", templateId: "oldcity", x: 60, y: 24, name: "候车亭锚点", where: "旧城环 · 东面" },
