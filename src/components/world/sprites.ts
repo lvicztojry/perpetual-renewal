@@ -57,7 +57,9 @@ const LANTERN_P = { K: "#1b1510", m: "#5c4a33", M: "#7d6647", Y: "#ffe2a0", W: "
 const STOOL_P = { K: "#241a10", w: "#7a5a36", W: "#a0744a", L: "#c0955f", d: "#553d22" };
 const MAT_P = { K: "#241b14", d: "#5c4630", D: "#74583c", l: "#8a6b49" };
 const BENCH_P = { K: "#241a10", w: "#7a5a36", W: "#a0744a", L: "#c0955f", d: "#553d22" };
-const LAMP_STAND_P = { K: "#1d1a15", g: "#6d675b", G: "#8b8477", l: "#a7a093", d: "#4a463c", w: "#3a4a34" };
+// The stand must read against the cobble road it stands on: near-black iron, a
+// brass rim and a hollow socket, none of which the paving uses.
+const LAMP_STAND_P = { K: "#100c08", y: "#d9a84e", m: "#6e6355", d: "#332e26" };
 const RUBBLE_P = { K: "#1c1712", b: "#6a4f37", B: "#866545", t: "#a17a52", d: "#4a3a2a", r: "#8a4f2c" };
 const GATE_P = { K: "#171411", g: "#5f5a51", G: "#7d7768", l: "#9b9486" };
 const DOOR_P = { K: "#151009", d: "#3a2c1c", w: "#6b4a2c", W: "#8a6238", Y: "#d9b25c" };
@@ -528,24 +530,28 @@ export const BENCH_SPRITE = sprite(BENCH_P, [
   "................"
 ]);
 
-/** A stone pedestal in the plaza, waiting for a lamp. */
+/**
+ * The plaza's lamp stand: a dark iron pedestal with a brass rim and an empty
+ * socket. It has to stay legible on the cobble road it stands on, so it borrows
+ * none of the paving's greys and carries its own outline.
+ */
 export const LAMP_STAND_SPRITE = sprite(LAMP_STAND_P, [
   "................",
   "................",
-  "................",
-  "................",
-  "....GGGGGGGG....",
-  "....Gggggggd....",
-  "....dddddddd....",
-  "......GGGG......",
-  "......Gggd......",
-  "......Gggd......",
-  "......Gggd......",
-  "......dddd......",
-  "...GGGGGGGGGG...",
-  "...Gggggggggd...",
-  ".wwddddddddddww.",
-  "................"
+  ".....KKKKKK.....",
+  "....KymmmmyK....",
+  "....KmmKKmmK....",
+  "....KdKKKKdK....",
+  ".....KmmmmK.....",
+  ".....KmdmmK.....",
+  ".....KmmmmK.....",
+  ".....KmdmmK.....",
+  ".....KmmmmK.....",
+  "....KKmmmmKK....",
+  "...KmmmmmmmmK...",
+  "..KymmmmmmmmyK..",
+  ".KKmmmmmmmmmmKK.",
+  ".KKKKKKKKKKKKKK."
 ]);
 
 /** Fallen bricks and broken paving for the ruined street. */

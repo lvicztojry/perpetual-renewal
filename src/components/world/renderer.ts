@@ -44,7 +44,7 @@ import { drawAsh, drawHaze, drawSky, drawSkyline } from "./sky";
 export { TILE, SCALE };
 
 /** Decoration layout per room: purely presentational, never rules state. */
-const DECOR: Partial<Record<string, { sprite: Sprite; x: number; y: number; glow?: boolean }[]>> = {
+const DECOR: Partial<Record<string, { sprite: Sprite; x: number; y: number; glow?: boolean; shadow?: boolean }[]>> = {
   cabin: [
     { sprite: DECOR_SPRITES.window, x: 6, y: 0 },
     { sprite: DECOR_SPRITES.lantern, x: 2, y: 0, glow: true },
@@ -73,7 +73,7 @@ const DECOR: Partial<Record<string, { sprite: Sprite; x: number; y: number; glow
     { sprite: DECOR_SPRITES.gate, x: 7, y: 0 },
     { sprite: DECOR_SPRITES.lantern, x: 2, y: 0, glow: true },
     { sprite: DECOR_SPRITES.lantern, x: 11, y: 0, glow: true },
-    { sprite: DECOR_SPRITES.lampStand, x: 7, y: 4 },
+    { sprite: DECOR_SPRITES.lampStand, x: 7, y: 4, shadow: true },
     { sprite: DECOR_SPRITES.bench, x: 2, y: 6 },
     { sprite: DECOR_SPRITES.rubble, x: 11, y: 8 },
     { sprite: DECOR_SPRITES.plant, x: 1, y: 1 }
@@ -131,10 +131,32 @@ function drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillRect(x + 3, y + TILE - 1, TILE - 6, 1);
 }
 
+/** A pulsing warm ring on the tile the held item is meant to go on. */
+function drawPlaceRing(ctx: CanvasRenderingContext2D, x: number, y: number, frame: number) {
+  const pulse = 0.55 + 0.45 * (Math.sin(frame / 12) * 0.5 + 0.5);
+  ctx.save();
+  ctx.fillStyle = `rgba(255, 226, 160, ${0.10 + 0.12 * pulse})`;
+  ctx.fillRect(x - TILE / 2, y - TILE / 2, TILE * 2, TILE * 2);
+  ctx.strokeStyle = `rgba(255, 226, 160, ${0.55 + 0.45 * pulse})`;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 1.5, y + 1.5, TILE - 3, TILE - 3);
+  ctx.fillStyle = "#ffe2a0";
+  ctx.fillRect(x + TILE / 2 - 1, y - 3, 2, 3);
+  ctx.fillRect(x + TILE / 2 - 1, y + TILE, 2, 3);
+  ctx.restore();
+}
+
 function tileSprite(kind: TileKind, wave: number) {
   if (kind === "water") return wave % 2 ? WATER_SPRITE_B : TILE_SPRITES.water;
   return TILE_SPRITES[kind as keyof typeof TILE_SPRITES] ?? TILE_SPRITES.void;
 }
+
+export type WorldView = {
+  /** Id of the object shown as selected, if any. */
+  selectedObjectId?: string | null;
+  /** Where the armed item has to go, so the renderer can ring it. */
+  placeTarget?: { x: number; y: number } | null;
+};
 
 export function drawWorld(
   ctx: CanvasRenderingContext2D,
@@ -142,9 +164,11 @@ export function drawWorld(
   width: number,
   height: number,
   frame = 0,
-  selectedObjectId: string | null = null
+  selectedObjectId: string | null = null,
+  view?: WorldView
 ) {
   ctx.imageSmoothingEnabled = false;
+  const placeTarget = view?.placeTarget ?? null;
   const room = state.rooms.find(r => r.id === state.roomId);
   const template = room ? areaOf(room.templateId) : null;
   if (!template) {
@@ -199,11 +223,17 @@ export function drawWorld(
     }
   }
 
-  // Floor decorations go under everything that stands up.
+  // The stand is a prop that stands on this tile rather than a floor decal: the
+  // contact shadow keeps it from melting into the paving.
   for (const decor of DECOR[template.id] ?? []) {
+    if (decor.shadow) drawShadow(ctx, decor.x * TILE, decor.y * TILE);
     if (decor.glow) drawLampGlow(ctx, decor.x * TILE, decor.y * TILE);
     ctx.drawImage(spriteCanvas(decor.sprite), decor.x * TILE, decor.y * TILE);
   }
+
+  // A tile is only an interactive "put it here" target while something is armed,
+  // and without a ring the plaza's stand is easy to lose on the cobble road.
+  if (placeTarget) drawPlaceRing(ctx, placeTarget.x * TILE, placeTarget.y * TILE, frame);
 
   // Big props anchor on their bottom-left tile and grow upwards.
   for (const landmark of REGION_LANDMARKS[template.id] ?? []) {

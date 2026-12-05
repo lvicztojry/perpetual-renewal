@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Hammer, Move, Sparkles, Waypoints, X } from "lucide-react";
-import { ROOM_ORDER, doorAt, isWalkable, tileAt } from "@/lib/world/maps";
+import { ROOM_ORDER, PLAZA_LAMP_STAND, doorAt, isWalkable, tileAt } from "@/lib/world/maps";
 import { areaOf } from "@/lib/world/atlas";
 import { currentGuideStep, doorLocked, encounterGuide, guideSteps, hasMealTable, litAnchors, placeTargetFor, visitedRooms, type Direction } from "@/lib/world/rules";
 import { itemLabel, WORLD_ABILITIES, type WorldAbilityId } from "@/lib/world/types";
@@ -34,6 +34,7 @@ export function WorldWorkspace({ userId }: { userId: string }) {
   const [leapOpen, setLeapOpen] = useState(false);
   // A held item picked for "放下": the next click on open ground sets it down.
   const [placing, setPlacing] = useState<string | null>(null);
+  const placingRef = useRef<string | null>(null);
   const [message, setMessage] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const [roomName, setRoomName] = useState("");
@@ -43,6 +44,7 @@ export function WorldWorkspace({ userId }: { userId: string }) {
   const [pixelScale, setPixelScale] = useState(3);
   useEffect(() => { worldRef.current = c.world; }, [c.world]);
   useEffect(() => { selectionRef.current = c.selectedObjectId; }, [c.selectedObjectId]);
+  useEffect(() => { placingRef.current = placing; }, [placing]);
 
   const room = c.world?.rooms.find(r => r.id === c.world?.roomId);
   const template = room ? areaOf(room.templateId) : null;
@@ -83,7 +85,13 @@ export function WorldWorkspace({ userId }: { userId: string }) {
     let raf = 0;
     const paint = () => {
       const world = worldRef.current;
-      if (world) drawWorld(ctx, world, canvas.width, canvas.height, reduced ? 0 : frameRef.current, selectionRef.current);
+      if (world) {
+        const armed = placingRef.current;
+        drawWorld(ctx, world, canvas.width, canvas.height, reduced ? 0 : frameRef.current, selectionRef.current, {
+          // Only ring the spot when the armed item has exactly one legal home.
+          placeTarget: armed ? placeTargetFor(world, armed) : null
+        });
+      }
       frameRef.current += 1;
       raf = window.requestAnimationFrame(paint);
     };
@@ -199,6 +207,16 @@ export function WorldWorkspace({ userId }: { userId: string }) {
       return;
     }
     if (object) { c.setSelectedObjectId(object.id); return; }
+    // The stand is scenery, not a landmark, so without a word of its own a click
+    // on it was just a patch of road: always answer, and say what it wants.
+    if (template?.id === "plaza" && tile.x === PLAZA_LAMP_STAND.x && tile.y === PLAZA_LAMP_STAND.y) {
+      c.setSelectedObjectId(null);
+      const ready = (world!.inventory.fixed_lamp ?? 0) > 0;
+      c.setNotice(ready
+        ? "广场中央的灯座。在「手上」点修好的灯的「放下」，再点这里。"
+        : "广场中央的灯座，空着。北面的山门要有灯放上去才推得开。");
+      return;
+    }
     // Scenery you can look at: landmarks answer with one line, no state change.
     const landmark = template ? landmarkAt(template.id, tile.x, tile.y) : null;
     if (landmark) { c.setSelectedObjectId(null); c.setNotice(landmark.look); return; }
