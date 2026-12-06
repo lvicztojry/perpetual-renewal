@@ -1,5 +1,4 @@
-# 三端 0.2.0 打包：前端构建 + Windows NSIS 安装包 + Android 签名 APK
-# 必须在真实 PowerShell 窗口运行（沙箱无法建立本地回环，Gradle/JVM 会失败）。
+# 原生发行构建：Windows NSIS 安装包与 Android 签名 APK。
 #
 # 用法：
 #   .\scripts\build-release.ps1              # 构建全部
@@ -31,7 +30,7 @@ if (-not $SkipWindows) {
   } finally { Pop-Location }
 
   $nsis = Join-Path $repo 'native/src-tauri/target/release/bundle/nsis'
-  $setup = Get-ChildItem -LiteralPath $nsis -Filter '*setup.exe' -ErrorAction SilentlyContinue |
+  $setup = Get-ChildItem -LiteralPath $nsis -Filter "*_${version}_x64-setup.exe" -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
   if (-not $setup) { throw "未找到 NSIS 安装包：$nsis" }
   $target = Join-Path $installers "renewal-$version-windows-x64-setup.exe"
@@ -45,12 +44,11 @@ if (-not $SkipAndroid) {
   & (Join-Path $repo 'native/scripts/build-android.ps1') -Targets aarch64
   if ($LASTEXITCODE -ne 0) { throw 'Android 构建失败' }
 
-  $apk = Get-ChildItem -LiteralPath (Join-Path $repo 'native/src-tauri/gen/android/app/build/outputs/apk/universal/release') -Filter '*.apk' -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if (-not $apk) { throw '未找到 Android APK 输出' }
+  $apk = Join-Path $repo 'native/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk'
+  if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw '未找到 Android APK 输出' }
 
   $signed = Join-Path $installers "renewal-$version-arm64.apk"
-  & node (Join-Path $repo 'native/scripts/sign-android.mjs') --input $apk.FullName --output $signed
+  & node (Join-Path $repo 'native/scripts/sign-android.mjs') --input $apk --output $signed
   if ($LASTEXITCODE -ne 0) { throw 'APK 签名失败' }
   $results.android = $signed
   Write-Host "Android: $signed" -ForegroundColor Green
@@ -68,6 +66,9 @@ foreach ($key in $results.Keys) {
   Write-Host ("{0}`n  {1} bytes`n  sha256 {2}" -f $name, $size, $hash)
 }
 
-$sums | Set-Content -LiteralPath (Join-Path $installers 'SHA256SUMS.txt') -Encoding UTF8
+$sums | Set-Content -LiteralPath (Join-Path $installers "SHA256SUMS-$version.txt") -Encoding UTF8
+if ($results.Count -eq 2) {
+  $sums | Set-Content -LiteralPath (Join-Path $installers 'SHA256SUMS.txt') -Encoding UTF8
+}
 Write-Host ""
-Write-Host "已写入 $installers\SHA256SUMS.txt" -ForegroundColor Green
+Write-Host "已写入 $installers\SHA256SUMS-$version.txt" -ForegroundColor Green

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 /**
  * 把 dist/installers 下的安装包发布到 GitHub Releases。
  * 从 git credential helper 取 token，不落盘、不打印。
- * 用法：node scripts/publish-release.mjs [--tag v0.1.3] [--dry-run]
+ * 用法：node scripts/publish-release.mjs [--tag v0.1.3] [--target <commit>] [--dry-run]
  */
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -19,6 +19,7 @@ const repo = readJson("package.json").repository ?? "https://github.com/lvicztoj
 const slug = repo.replace(/^.*github\.com[/:]/, "").replace(/\.git$/, "");
 const version = readJson("native/package.json").version;
 const tag = arg("--tag") ?? `v${version}`;
+const target = arg("--target") ?? "codex/mvp-release-candidate";
 const installerDir = join(root, "dist/installers");
 
 function readJson(path) {
@@ -63,10 +64,13 @@ for (const [platform, file] of Object.entries(files)) {
 const sha = file => createHash("sha256").update(readFileSync(file)).digest("hex");
 const checksums = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, sha(f)]));
 
-const expected = join(installerDir, "SHA256SUMS.txt");
+const versionedChecksums = join(installerDir, `SHA256SUMS-${version}.txt`);
+const expected = existsSync(versionedChecksums) ? versionedChecksums : join(installerDir, "SHA256SUMS.txt");
 const notes = readFileSync(expected, "utf8").trim();
 for (const [platform, digest] of Object.entries(checksums)) {
-  if (!notes.includes(digest)) throw new Error(`${platform} 的 sha256 与 SHA256SUMS.txt 不一致，先重新生成校验值`);
+  if (!notes.split(/\r?\n/).includes(`${digest}  ${basename(files[platform])}`)) {
+    throw new Error(`${platform} 的 SHA-256 清单与安装包不一致`);
+  }
 }
 
 const body = [
@@ -86,7 +90,7 @@ const body = [
 ].join("\n");
 
 if (dryRun) {
-  console.log(JSON.stringify({ slug, tag, title: `生生不息 ${version}`, body, files, checksums }, null, 2));
+  console.log(JSON.stringify({ slug, tag, target, title: `生生不息 ${version}`, body, files, checksums }, null, 2));
   process.exit(0);
 }
 
@@ -102,37 +106,54 @@ if (!release) {
       tag_name: tag,
       name: `生生不息 ${version}`,
       body,
-      draft: false,
+      draft: true,
       prerelease: true,
-      target_commitish: "codex/mvp-release-candidate"
+      target_commitish: target
     })
   });
-  console.log(`已创建 Release ${tag}`);
+  console.log(`已创建 Release 草稿 ${tag}`);
 } else {
   console.log(`Release ${tag} 已存在，补充附件`);
+}
+
+function verifyAsset(asset, platform, file) {
+  if (asset.state !== "uploaded" || asset.size !== readFileSync(file).length || asset.digest !== `sha256:${checksums[platform]}`) {
+    throw new Error(`GitHub 附件校验失败：${basename(file)}`);
+  }
 }
 
 for (const [platform, file] of Object.entries(files)) {
   const name = basename(file);
   const already = release.assets.find(a => a.name === name);
   if (already) {
-    console.log(`跳过已存在的附件 ${name}`);
+    verifyAsset(already, platform, file);
+    console.log(`已核对现有附件 ${name}`);
     continue;
   }
   const uploadUrl = `https://uploads.github.com/repos/${slug}/releases/${release.id}/assets?name=${encodeURIComponent(name)}`;
+  const payload = readFileSync(file);
   const response = await fetch(uploadUrl, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token()}`,
       "content-type": "application/octet-stream",
-      "content-length": String(readFileSync(file).length)
+      "content-length": String(payload.length)
     },
-    body: readFileSync(file)
+    body: payload
   });
   if (!response.ok) throw new Error(`上传 ${name} 失败 ${response.status} ${(await response.text()).slice(0, 300)}`);
   const asset = await response.json();
+  verifyAsset(asset, platform, file);
   console.log(`已上传 ${platform}: ${asset.name} ${(asset.size / 1048576).toFixed(1)}MB`);
   console.log(`  下载地址 ${asset.browser_download_url}`);
+}
+
+if (release.draft) {
+  release = await api(`/repos/${slug}/releases/${release.id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ draft: false, prerelease: true })
+  });
 }
 
 console.log(`\nRelease 页面：${release.html_url}`);

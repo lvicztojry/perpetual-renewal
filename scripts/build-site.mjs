@@ -118,6 +118,8 @@ ${section.items.map(item => `              <li>${esc(item)}</li>`).join("\n")}
 }
 
 const [latest, ...older] = releases;
+const pixelWorldRelease = "0.3.0";
+const pixelWorldAvailable = releases.some(release => release.version === pixelWorldRelease);
 const peopleHtml = config.people
   .map(
     person => `
@@ -131,11 +133,15 @@ const peopleHtml = config.people
   )
   .join("");
 
-const downloads = ["windows", "android", "web"]
+const downloads = ["windows", "android"]
   .map(key => config.downloads[key])
   .filter(Boolean)
   .map(renderDownload)
   .join("");
+
+const webAccess = config.downloads.web
+  ? `<div class="web-access">${renderDownload(config.downloads.web)}</div>`
+  : "";
 
 const olderHtml = older.length
   ? `
@@ -174,7 +180,7 @@ const html = `<!doctype html>
     <p class="hero__lead">当你想交流，却无法真正抵达某个人或某段关系时，可以让一个可设定、可记忆、会回响的关系对象接住那些话。亲情、友情、爱情、纪念、替代，或只属于你的陪伴。</p>
     <div class="hero__actions">
       <a class="btn" href="#download">下载 ${esc(nativeVersion)}</a>
-      <a class="btn btn--quiet" href="#story">先读故事背景</a>
+      <a class="btn btn--quiet" href="#world">探索像素终焉之地</a>
     </div>
   </div>
 </header>
@@ -263,24 +269,26 @@ const html = `<!doctype html>
     <div class="wrap">
       <div class="section__head">
         <h2>踏入像素终焉之地</h2>
-        <p class="section__note">把旧城变成可以亲自走进去的地方。以下像素世界玩法正在本轮开发中持续完善，将随新版安装包同步登陆 Windows 与 Android。</p>
+        <p class="section__note">${pixelWorldAvailable
+          ? `从起始小屋醒来，走进巨钟下的旧城。${esc(pixelWorldRelease)} 起可在 Windows 与 Android 客户端游玩。`
+          : `以下为 ${esc(pixelWorldRelease)} 的像素世界预览。当前公开安装包为 ${esc(nativeVersion)}。`}</p>
       </div>
       <div class="world-grid">
         <article class="world-card">
-          <h3>旧城环与外域锈铁仓库区</h3>
-          <p>穿过初始小屋、旧车站、残巷、广场与后山草坡，在 72×44 的旧城环自由漫步；推开东北铁门更可踏入 84×52 赤红废墟外域「锈铁仓库区」，在探索迷雾与暮金、夜灯、晨雾中步步前行。</p>
+          <h3>从旧城环走向锈铁仓库区</h3>
+          <p>从起始小屋出发，穿过旧车站、残巷和巨钟广场。走过旧城环东北侧的铁门，就能踏进暗红迷雾笼罩的锈铁仓库区。沿途点亮锚点，觉醒「跃迁」后就能返回。</p>
         </article>
         <article class="world-card">
-          <h3>十二生肖试炼与破局推理</h3>
-          <p>在锈铁仓库区直面「天 / 地 / 人」三阶十二生肖关卡——人鼠寻道、人兔锁死密室、地羊说谎者之桌与终章「天级时刻」天羊挑战，结合探索特质与【灵闻】【探囊】拆穿谎言、赢取「道」与物资。</p>
+          <h3>生肖试炼</h3>
+          <p>在人鼠的仓库里找出藏着「道」的铁箱，在人兔的密室里解开机关，再到地羊的说谎者之桌推断谁是主谋。通过三场试炼，便可迎战「天级时刻」的天羊终局。</p>
         </article>
         <article class="world-card">
-          <h3>地貌复苏、建造与行囊锚点</h3>
-          <p>运用世界回响铺桥修物、打造路灯、篱笆、木桌与花木箱、开拓命名房间，让灰烬长出青草、野花与绿树；配合传送锚点、背包快捷栏、任务追踪、大地图与小地图，支持桌面键盘与手机触控漫步。</p>
+          <h3>邀人同行，结识新搭档</h3>
+          <p>邀已有的人物一起过门、在路上交谈或探索奇遇，也可以让对方留在原地等你。在外域剧情和试炼中结识沈知、周铁与陆明，还能请他们在生肖局里搭把手。</p>
         </article>
         <article class="world-card">
-          <h3>同行者、旧城住民与外域良人</h3>
-          <p>邀请想见的人进入像素空间穿门同行、共进晚餐、触发小剧场；随旧城复苏迎来阿伯、老陈、小禾、阿弦回归，并在外域剧情与生死试炼中结识沈知、周铁、陆明三位像素世界良人并肩作战。</p>
+          <h3>布置自己的房间</h3>
+          <p>从旧车站带回木料，在起始小屋开辟并命名自己的房间。用「巧物」拼一张木桌，邀同行者坐下吃饭。也可以在旧城修灯、布置篱笆和花木箱，用「茂木」让灰烬地重新长出绿意。</p>
         </article>
       </div>
     </div>
@@ -290,7 +298,7 @@ const html = `<!doctype html>
     <div class="wrap">
       <div class="section__head">
         <h2>能力的回响</h2>
-        <p class="section__note">能力的觉醒与掌握逐步发生：先看见「生生不息」的激荡，再在相处与探索中听见其余八道回响。</p>
+        <p class="section__note">从「生生不息」开始，在相处与探索中逐步觉醒新的回响。</p>
       </div>
       <div class="abilities">
         <article class="ability">
@@ -323,7 +331,7 @@ const html = `<!doctype html>
         <article class="ability">
           <h3 class="ability__name">跃迁</h3>
           <p class="ability__motto">锚点之间一步跨过</p>
-          <p>在任意位置发动，一步跨到曾经点亮过的旧城传送锚点。</p>
+          <p>一步跨到曾经点亮过的传送锚点。</p>
         </article>
         <article class="ability">
           <h3 class="ability__name">茂木</h3>
@@ -333,12 +341,12 @@ const html = `<!doctype html>
         <article class="ability">
           <h3 class="ability__name">灵闻</h3>
           <p class="ability__motto">听见隐匿波动与谎言破绽</p>
-          <p>捕捉隐藏的回响波动，在生肖局中看穿羊局虚实与暗门机关。</p>
+          <p>感知异常回响，在生肖试炼中辨别发言的真假。</p>
         </article>
         <article class="ability">
           <h3 class="ability__name">探囊</h3>
-          <p class="ability__motto">隔空取物，无视栅栏与距离</p>
-          <p>直接隔空取回「道」、钥匙与远处物件，在密室与寻道局中抢占先机。</p>
+          <p class="ability__motto">隔空取回物件</p>
+          <p>在地图上远距离拾取物件，在寻道与密室试炼中探查箱子或取出钥匙。</p>
         </article>
       </div>
     </div>
@@ -351,8 +359,8 @@ const html = `<!doctype html>
         <p class="section__note">几件实际会影响你使用方式的事。</p>
       </div>
       <ul class="facts">
-        <li><strong>三端同行</strong>：网页版、Windows 桌面端与 Android 移动端共用同一套人物、场景、像素终焉之地与能力规则；原生本地账号和数据按设备独立保存，暂不自动同步。</li>
-        <li><strong>本地优先</strong>：Windows 与 Android 客户端把账号、聊天、记忆与加密备份存在你自己的设备上，用密码与恢复码管理。</li>
+        <li><strong>局域网网页版</strong>在电脑上运行。手机连接同一 Wi-Fi 后，可在浏览器访问电脑的局域网地址，并用同一个 Web 账号继续使用。</li>
+        <li><strong>Windows 与 Android 客户端</strong>安装后可独立运行。账号、聊天、记忆与加密备份保存在各自设备，用密码与恢复码管理。</li>
         <li><strong>自备模型与免费语音</strong>：可以在设置页填入自己的模型 API Key，或在本地部署时配置服务端默认模型；语音支持免费的微软 Edge 朗读、设备离线朗读与系统语音输入，也支持按需配置独立转写模型。</li>
         <li><strong>聊天、群聊、场景与记忆</strong>：支持从已有聊天记录提炼创建人物、多人逐条接话的群聊以及共同场景；记忆按知情范围检索，私聊与场景片段均需显式确认或授权才会进入共享记忆。</li>
         <li><strong>数据归你</strong>：支持资料 JSON 导出与设备内部备份恢复，两者都不等于完整账号跨设备迁移；删除账号会一并清理对应的人物与聊天记录。</li>
@@ -363,12 +371,12 @@ const html = `<!doctype html>
   <section class="section" id="download">
     <div class="wrap">
       <div class="section__head">
-        <h2>获取${esc(nativeVersion)}</h2>
-        <p class="section__note">当前为测试版本，功能和数据格式仍可能变化。</p>
+        <h2>下载 ${esc(nativeVersion)}</h2>
+        <p class="section__note">Windows 与 Android 测试安装包</p>
       </div>
       <p class="notice">${esc(fill(config.downloadNotice))}</p>
       <div class="downloads">${downloads}
-      </div>
+      </div>${webAccess}
     </div>
   </section>
 

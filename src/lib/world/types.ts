@@ -3,7 +3,7 @@
  * The renderer only reads this shape; every mutation goes through `rules.ts`.
  */
 
-import type { CompanionTraitId, CompanionTraitOverride } from "./traits";
+import type { CompanionTraitOverride } from "./traits";
 import type { ZodiacGameSession } from "./zodiac-games";
 
 export type WorldAbilityId = "origin" | "shift" | "craft" | "leap" | "verdant" | "keen_ear" | "snatch";

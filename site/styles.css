@@ -461,6 +461,11 @@ a { color: var(--gold-bright); text-decoration-thickness: 1px; text-underline-of
 
 .downloads { border-top: 1px solid var(--line-soft); }
 
+.web-access {
+  margin-top: 32px;
+  border-top: 1px solid var(--line-soft);
+}
+
 .download {
   display: grid;
   gap: 6px 24px;

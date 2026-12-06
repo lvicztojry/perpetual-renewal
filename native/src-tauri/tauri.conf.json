@@ -30,7 +30,7 @@
     "iOS": {
       "infoPlist": "Info.plist",
       "minimumSystemVersion": "17.0",
-      "bundleVersion": "6"
+      "bundleVersion": "7"
     },
     "macOS": {
       "minimumSystemVersion": "14.0"
@@ -43,7 +43,7 @@
       "icons/icon.ico"
     ],
     "android": {
-      "versionCode": 6
+      "versionCode": 7
     },
     "windows": {
       "nsis": {

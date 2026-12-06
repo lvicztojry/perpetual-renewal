@@ -156,31 +156,29 @@ export function WorldWorkspace({ userId }: { userId: string }) {
   const currentTemplateIdForFog = template?.id ?? null;
   const litAnchorsKey = c.world?.anchors.join(",") ?? "";
 
-  // Reveal Genshin-style fog-of-war around player steps & lit anchors in Rustyard.
+  // Reveal unexplored tiles around the player and lit anchors in Rustyard.
   useEffect(() => {
     const ry = areaOf("rustyard");
     if (!ry) return;
     const cols = ry.grid[0].length;
     const rows = ry.grid.length;
-    setRustyardFog(prev => {
-      const next = new Set(prev);
-      let changed = false;
-      if (currentTemplateIdForFog === "rustyard") {
-        if (revealFogCircle(next, playerX, playerY, 9, cols, rows)) changed = true;
-      }
-      const lit = litAnchorsKey ? litAnchorsKey.split(",") : [];
-      for (const id of lit) {
-        if (id === "rustyard:gate") {
-          if (revealFogCircle(next, 6, 26, 20, cols, rows)) changed = true;
-        } else if (id === "rustyard:mid") {
-          if (revealFogCircle(next, 48, 26, 22, cols, rows)) changed = true;
+    queueMicrotask(() => {
+      setRustyardFog(prev => {
+        const next = new Set(prev);
+        if (currentTemplateIdForFog === "rustyard") {
+          revealFogCircle(next, playerX, playerY, 9, cols, rows);
         }
-      }
-      if (!changed) return prev;
-      saveFog(userId, "rustyard", next);
-      return next;
+        const lit = litAnchorsKey.split(",");
+        if (lit.includes("rustyard:gate")) revealFogCircle(next, 6, 26, 20, cols, rows);
+        if (lit.includes("rustyard:mid")) revealFogCircle(next, 48, 26, 22, cols, rows);
+        return next.size === prev.size ? prev : next;
+      });
     });
-  }, [currentTemplateIdForFog, litAnchorsKey, playerX, playerY, userId]);
+  }, [currentTemplateIdForFog, litAnchorsKey, playerX, playerY]);
+
+  useEffect(() => {
+    if (rustyardFog.size > 0) saveFog(userId, "rustyard", rustyardFog);
+  }, [rustyardFog, userId]);
   useEffect(() => {
     if (!playerRoomId) return;
     const prev = prevPlayerPosRef.current;
@@ -445,7 +443,7 @@ export function WorldWorkspace({ userId }: { userId: string }) {
   const hasHome = templateForUi?.id === "cabin" || templateForUi?.id === "room";
   const hasResidentsMenu = world.rooms.some(r => r.templateId === "oldcity");
   const summonedResidents = world.residents ?? [];
-  const hasEncounterMenu = Boolean(encounter);
+  const hasEncounterMenu = Boolean(encounter) || templateForUi?.id === "station";
   const activeQuestCount = quests.filter(q => q.status === "active").length;
 
   // Build effective hotbar: pinned items still in inventory, or auto-fill top 3 placeable items.
@@ -1127,6 +1125,7 @@ export function WorldWorkspace({ userId }: { userId: string }) {
       </div>
     </aside>}
 
+    <div className={styles.bottomHud}>
     {/* BOTTOM-LEFT HUD: Compact D-Pad */}
     <div className={styles.hudBottomLeft}>
       <div className={styles.pad} aria-label="移动">
@@ -1254,6 +1253,8 @@ export function WorldWorkspace({ userId }: { userId: string }) {
         })}
       </div>
     </section>
+
+    </div>
 
     {/* Semantic 5-scene list for screen readers / E2E when quest modal is closed and main guide is active */}
     {guide && modal !== "quest" && <section className={styles.srOnly} aria-label="终焉之地的路">

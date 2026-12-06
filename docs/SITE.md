@@ -9,7 +9,7 @@
 | 内容 | 来源 |
 | --- | --- |
 | 版本记录与更新公告 | `src/lib/release-notes.json`（与客户端公告同一份） |
-| 当前版本号 | `native/package.json` |
+| 源码版本 | `native/package.json` |
 | 站点与下载配置、人物名单、提示文案 | [site/site.json](../site/site.json)（配置单源） |
 | 样式 | `site/styles.css` |
 | 图片 | `site/assets/`（从 `public/visuals/` 压缩而来） |
@@ -67,11 +67,11 @@ npm run netlify -- status <site-id-or-name>
 1. 在 `src/lib/release-notes.json` 顶部新增一条记录，同步 `native/package.json` 的版本号；
 2. 运行 `npm run release:notes`，更新 `docs/DEVELOPMENT_LOG.md`；
 3. 构建安装包，放到 `dist/installers/`（该目录不进 Git），同步更新 `SHA256SUMS.txt`；
-4. 运行 `npm run release:publish`，上传到 GitHub Releases 的 `v<版本号>` 标签；
+4. 推送发行源码后运行 `npm run release:publish -- --target <提交 SHA>`。脚本将两个安装包上传到同一 Release 草稿，核对 GitHub 返回的大小和 SHA-256，再公开预发布；
 5. 把脚本输出的两个 `browser_download_url`、文件字节数和 sha256 填进 `site/site.json`，更新 `version`；
 6. 重新部署站点（`npm run site:build` 会校验版本一致性）。
 
-`npm run release:publish` 从 git credential helper 取 GitHub token，不落盘、不打印；上传前会用 `SHA256SUMS.txt` 校验本地文件。带 `--dry-run` 只打印将要创建的 Release，不发请求。
+`npm run release:publish` 从 git credential helper 读取 GitHub token。上传前优先使用带版本号的 SHA-256 清单校验本地文件。带 `--dry-run` 可在本机检查版本、附件和校验值。
 
 平台有 `url` 时使用直链；没有 `url` 但有 `file` 时显示「前往发布页」，指向 GitHub Releases 列表；两者都为空时显示 `offlineLabel`，未配置该文案才回退为「暂未公开」。Web 的「仅局域网」文案及 LAN 说明来自 `downloads.web`，不能笼统写成「暂未公开」。
 

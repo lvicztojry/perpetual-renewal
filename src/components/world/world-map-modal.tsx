@@ -65,6 +65,7 @@ const MAP_REGIONS = [
   { id: "oldcity", label: "旧城环" },
   { id: "rustyard", label: "外域一 · 锈铁仓库区" }
 ] as const;
+const NO_CLEARED_GAMES: string[] = [];
 
 export function WorldMapModal({
   world,
@@ -100,7 +101,7 @@ export function WorldMapModal({
   const leapAwake = world.abilities.includes("leap");
   const explorePct = isCrimson ? fogExplorePercent(rustyardFog, cols, rows) : 100;
   const regionAnchors = ANCHORS.filter(a => a.templateId === regionId);
-  const clearedList = world.clearedGames ?? [];
+  const clearedList = world.clearedGames ?? NO_CLEARED_GAMES;
 
   useEffect(() => {
     const canvas = canvasRef.current;

@@ -254,7 +254,17 @@ try {
   assert.equal((await post("verify-email", { token: verification })).status, 200, "serialization retry");
   assert.equal(state.users.length, 1);
   assert.equal(state.journeys.length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(state.journeys[0].state)), { version: 1, step: "awakening", status: "active", companionId: null, revision: 0 });
+  assert.deepEqual(JSON.parse(JSON.stringify(state.journeys[0].state)), {
+    version: 2,
+    step: "awakening",
+    status: "active",
+    companionId: null,
+    revision: 0,
+    activeCourse: null,
+    courses: {},
+    deferredCourses: [],
+    dismissedInvites: {}
+  });
   assert.equal((await post("verify-email", { token: verification })).status, 400, "verification single use");
   assert.equal((await post("login", { email: "new@example.test", password: "wrong" })).status, 401);
   const login = await post("login", { email: "new@example.test", password: good });
