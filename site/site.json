@@ -2,7 +2,7 @@
   "url": "https://perpetual-renewal.netlify.app",
   "repo": "https://github.com/lvicztojry/perpetual-renewal",
   "version": "0.2.0",
-  "downloadNotice": "测试安装包公开提供，所有人都可以下载。当前仍是测试版本，升级前建议先创建客户端内部备份，并另行导出需要保留的资料。内部备份仍保存在本设备，不等于完整账号的外部备份或跨设备迁移。",
+  "downloadNotice": "测试安装包公开提供，所有人都可以下载。当前公开安装包为 {{version}}；包含场景共处、余念安引导 v2 与像素终焉之地的新版 Windows / Android 安装包将在本轮开发收尾后同步上架。升级前建议先创建客户端内部备份，并另行导出需要保留的资料。",
   "downloads": {
     "windows": {
       "label": "Windows",

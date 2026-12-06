@@ -15,11 +15,26 @@ import {
   type WorldDoor
 } from "./maps";
 import { MAX_PATH_STEPS, areaOf, type AreaTemplate } from "./atlas";
-import { anchorAt, anchorById, anchorsOf } from "./anchors";import {
+import { anchorAt, anchorById, anchorsOf } from "./anchors";
+import { residentById } from "./residents";
+import { allyById, allyRecruitedByTrial } from "./allies";
+import { isCompanionTrait, type CompanionTraitId } from "./traits";
+import { vignetteById } from "./vignettes";
+import {
+  applyZodiacChoice,
+  applyZodiacCompanionAssist,
+  applyZodiacEcho,
+  startZodiacSession,
+  trialById,
+  trialLockedReason,
+  TIER_LABELS
+} from "./zodiac-games";
+import {
   WORLD_ABILITIES,
   isWorldAbility,
   type StoredWorld,
   type WorldAbilityId,
+  type WorldActorAction,
   type WorldObject,
   type WorldState
 } from "./types";
@@ -77,10 +92,10 @@ const occupied = (state: WorldState, x: number, y: number, roomId: string) =>
   state.objects.some(o => o.roomId === roomId && o.x === x && o.y === y) ||
   state.actors.some(a => a.roomId === roomId && a.x === x && a.y === y);
 
-/** A plank laid as a bridge is walked on, not treated as furniture in the way. */
+/** A plank laid as a bridge is walked on, and a following companion steps aside rather than trapping you. */
 const blocksWalking = (state: WorldState, x: number, y: number, roomId: string) =>
   state.objects.some(o => o.roomId === roomId && o.x === x && o.y === y && o.state !== "bridge") ||
-  state.actors.some(a => a.roomId === roomId && a.x === x && a.y === y);
+  state.actors.some(a => a.roomId === roomId && a.x === x && a.y === y && a.mode !== "follow");
 
 /** Walls and the outside of the map can never hold anything. */
 const holdsObjects = (state: WorldState, roomId: string, x: number, y: number) =>
@@ -112,6 +127,9 @@ export function doorLocked(state: WorldState, door: WorldDoor): string | null {
   const requires = door.requires;
   if (!requires) return null;
   if (requires.ability && !state.abilities.includes(requires.ability)) return door.lockedHint ?? "这扇门还打不开。";
+  if (requires.clearedGame && !(state.clearedGames ?? []).includes(requires.clearedGame)) {
+    return door.lockedHint ?? "前方的剧情尚未推进到此，这扇门暂时无法推开。";
+  }
   if (requires.itemId) {
     // A gate on a named tile (a lamp stand) needs the item standing there. A gate
     // without one accepts the item carried or already lying in this room. A tile
@@ -223,6 +241,15 @@ export function normalizeWorld(state: WorldState): WorldState {
   next.rememberedEventIds ??= [];
   // Anchors are ids only; an id this build does not know is kept, not pruned.
   next.anchors = Array.isArray(next.anchors) ? [...new Set(next.anchors.filter(id => typeof id === "string"))] : [];
+  next.restoredTiles = next.restoredTiles && typeof next.restoredTiles === "object" ? { ...next.restoredTiles } : {};
+  next.residents = Array.isArray(next.residents) ? [...new Set(next.residents.filter(id => typeof id === "string"))] : [];
+  next.metAllies = Array.isArray(next.metAllies) ? [...new Set(next.metAllies.filter(id => typeof id === "string"))] : [];
+  next.activeAllyId = typeof next.activeAllyId === "string" && next.metAllies.includes(next.activeAllyId) ? next.activeAllyId : null;
+  next.completedVignettes = Array.isArray(next.completedVignettes) ? [...new Set(next.completedVignettes.filter(id => typeof id === "string"))] : [];
+  next.companionTraits = next.companionTraits && typeof next.companionTraits === "object" ? { ...next.companionTraits } : {};
+  next.dao = typeof next.dao === "number" && Number.isFinite(next.dao) ? Math.max(0, Math.floor(next.dao)) : 0;
+  next.clearedGames = Array.isArray(next.clearedGames) ? [...new Set(next.clearedGames.filter(id => typeof id === "string"))] : [];
+  next.zodiacGame = next.zodiacGame ?? null;
   if (next.encounter?.status === "active" && template.id !== "station") {
     next.encounter.status = "lost";
     next.encounter.log.push("你已经离开旧车站，这次遭遇结束了。");
@@ -247,6 +274,222 @@ export function doorHint(state: WorldState, dir: Direction): string | null {
   return doorLocked(state, door);
 }
 
+/** Known scenic landmark coordinates in oldcity, used when a companion walks over to inspect one. */
+const LANDMARK_POINTS: Record<string, Record<string, { x: number; y: number }>> = {
+  oldcity: {
+    clockTower: { x: 35, y: 21 },
+    carriage: { x: 22, y: 8 },
+    shelter: { x: 61, y: 21 },
+    yellowDoor: { x: 62, y: 21 },
+    deadScreen: { x: 9, y: 11 },
+    cabinShell: { x: 14, y: 16 },
+    stationShell: { x: 47, y: 12 }
+  }
+};
+
+function faceToward(from: { x: number; y: number }, to: { x: number; y: number }): Direction {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+  return dy >= 0 ? "down" : "up";
+}
+
+/** Move `mode === "follow"` companions in a non-overlapping RPG party train behind the player. */
+function trailFollowers(state: WorldState, prevPlayer: { x: number; y: number }) {
+  const followers = state.actors.filter(a => a.roomId === state.roomId && a.mode === "follow");
+  if (!followers.length) return;
+  const occupiedKeys = new Set<string>([`${state.x},${state.y}`]);
+  for (const actor of state.actors) {
+    if (actor.roomId === state.roomId && actor.mode !== "follow") {
+      occupiedKeys.add(`${actor.x},${actor.y}`);
+    }
+  }
+  let targetSlot = prevPlayer;
+  let leaderPos = { x: state.x, y: state.y };
+  for (const actor of followers) {
+    const oldPos = { x: actor.x, y: actor.y };
+    const selfKey = `${actor.x},${actor.y}`;
+    const targetKey = `${targetSlot.x},${targetSlot.y}`;
+    const overlapping = occupiedKeys.has(selfKey);
+    const distToLeader = Math.abs(actor.x - leaderPos.x) + Math.abs(actor.y - leaderPos.y);
+    if (!overlapping && distToLeader <= 1) {
+      actor.facing = faceToward(actor, leaderPos);
+      occupiedKeys.add(selfKey);
+      leaderPos = oldPos;
+      targetSlot = oldPos;
+      continue;
+    }
+    if (!occupiedKeys.has(targetKey) && tileOpen(state, state.roomId, targetSlot.x, targetSlot.y)) {
+      actor.facing = faceToward(actor, targetSlot);
+      actor.x = targetSlot.x;
+      actor.y = targetSlot.y;
+      occupiedKeys.add(targetKey);
+      leaderPos = { x: actor.x, y: actor.y };
+      targetSlot = oldPos;
+    } else {
+      // Fallback: pick an adjacent free tile around the current leader so followers never stack.
+      const fallback = [
+        { x: leaderPos.x - 1, y: leaderPos.y },
+        { x: leaderPos.x + 1, y: leaderPos.y },
+        { x: leaderPos.x, y: leaderPos.y - 1 },
+        { x: leaderPos.x, y: leaderPos.y + 1 }
+      ].find(p => !occupiedKeys.has(`${p.x},${p.y}`) && tileOpen(state, state.roomId, p.x, p.y));
+      if (fallback) {
+        actor.facing = faceToward(actor, fallback);
+        actor.x = fallback.x;
+        actor.y = fallback.y;
+        occupiedKeys.add(`${fallback.x},${fallback.y}`);
+        leaderPos = fallback;
+        targetSlot = oldPos;
+      } else {
+        occupiedKeys.add(selfKey);
+        leaderPos = oldPos;
+        targetSlot = oldPos;
+      }
+    }
+  }
+}
+
+/** Carry any `mode === "follow"` companion from `fromRoomId` into the player's new room. */
+function bringFollowers(state: WorldState, fromRoomId: string) {
+  if (fromRoomId === state.roomId) return;
+  for (const actor of state.actors) {
+    if (actor.roomId !== fromRoomId || actor.mode !== "follow") continue;
+    try {
+      const spot = nearbyFree(state, { x: state.x, y: state.y });
+      actor.roomId = state.roomId;
+      actor.x = spot.x;
+      actor.y = spot.y;
+      actor.facing = faceToward(spot, state);
+    } catch {
+      // Room is completely full; leave the follower in the previous room.
+    }
+  }
+}
+
+/** Deterministic local intent matcher for common Chinese companion commands (used as fallback or shortcut). */
+export function parseLocalActorIntent(content: string): WorldActorAction | null {
+  const text = content.trim();
+  if (!text) return null;
+  if (/先回去|回去休息|先走吧|告别|离开这里/.test(text)) return { type: "leave" };
+  if (/吃饭|开饭|吃顿饭|共餐/.test(text)) return { type: "meal" };
+  if (/别跟|不用跟|停在这|在这等|在这里等|留在这|先歇|待在这/.test(text)) return { type: "stay" };
+  if (/跟我走|跟着我|一起走|跟我一起|跟紧我|陪我逛|随我/.test(text)) return { type: "follow" };
+  if (/去看|坐到|走到|看看|去.*旁/.test(text)) {
+    if (/巨钟|钟楼/.test(text)) return { type: "move_to", target: "clockTower" };
+    if (/车厢|月台/.test(text)) return { type: "move_to", target: "carriage" };
+    if (/黄门/.test(text)) return { type: "move_to", target: "yellowDoor" };
+    if (/显示屏|屏幕/.test(text)) return { type: "move_to", target: "deadScreen" };
+    if (/灯座/.test(text)) return { type: "move_to", target: "lampStand" };
+    if (/灯/.test(text)) return { type: "move_to", target: "lamp" };
+    if (/长椅|椅子/.test(text)) return { type: "move_to", target: "bench" };
+    if (/木桌|桌子/.test(text)) return { type: "move_to", target: "table" };
+    if (/床/.test(text)) return { type: "move_to", target: "bed" };
+    if (/木架|书架/.test(text)) return { type: "move_to", target: "shelf" };
+    if (/锚点/.test(text)) return { type: "move_to", target: "anchor" };
+  }
+  if (/过来|到这来|来我这|走近|来这边|来我身边|来找我|来陪我/.test(text)) return { type: "come_here" };
+  return null;
+}
+
+function resolveMoveTarget(state: WorldState, target: string): { x: number; y: number } | null {
+  const template = currentTemplate(state);
+  const key = target.trim();
+  if (!key) return null;
+  if (key === "lampStand" && template.id === "plaza") return PLAZA_LAMP_STAND;
+  const landmark = LANDMARK_POINTS[template.id]?.[key];
+  if (landmark) return landmark;
+  if (key === "anchor") {
+    const anchors = anchorsOf(template.id);
+    if (anchors.length) {
+      return [...anchors].sort((a, b) =>
+        (Math.abs(a.x - state.x) + Math.abs(a.y - state.y)) - (Math.abs(b.x - state.x) + Math.abs(b.y - state.y))
+      )[0];
+    }
+  }
+  const byExact = state.objects.find(o => o.roomId === state.roomId && (o.id === key || o.itemId === key));
+  if (byExact) return { x: byExact.x, y: byExact.y };
+  if (key === "lamp") {
+    const lamp = state.objects.find(o => o.roomId === state.roomId && (o.itemId === "fixed_lamp" || o.itemId === "broken_lamp"));
+    if (lamp) return { x: lamp.x, y: lamp.y };
+  }
+  if (key === "table") {
+    const table = state.objects.find(o => o.roomId === state.roomId && (o.itemId === "crafted_table" || o.itemId === "table"));
+    if (table) return { x: table.x, y: table.y };
+  }
+  return null;
+}
+
+/**
+ * Deterministically execute a validated companion action inside the world rules.
+ * Never teleports into walls, never invents items, and gracefully returns `applied: false`
+ * if the target is unavailable in the current area.
+ */
+export function applyActorAction(
+  state: WorldState,
+  companionId: string,
+  action: WorldActorAction
+): { state: WorldState; applied: boolean; effectText?: string } {
+  const next = structuredClone(state);
+  const ensureActorAt = (around: { x: number; y: number }, mode?: "stay" | "follow") => {
+    const existing = next.actors.find(a => a.companionId === companionId);
+    const others = next.actors.filter(a => a.companionId !== companionId);
+    const temp = { ...next, actors: others };
+    const spot = nearbyFree(temp, around);
+    const facing = faceToward(spot, around);
+    if (existing) {
+      existing.roomId = next.roomId;
+      existing.x = spot.x;
+      existing.y = spot.y;
+      existing.facing = facing;
+      if (mode) existing.mode = mode;
+    } else {
+      next.actors.push({ companionId, roomId: next.roomId, x: spot.x, y: spot.y, mode: mode ?? "stay", facing });
+    }
+  };
+
+  switch (action.type) {
+    case "come_here": {
+      ensureActorAt({ x: next.x, y: next.y });
+      return { state: next, applied: true, effectText: "走到了你身边。" };
+    }
+    case "follow": {
+      ensureActorAt({ x: next.x, y: next.y }, "follow");
+      return { state: next, applied: true, effectText: "开始跟在你身旁同行。" };
+    }
+    case "stay": {
+      const actor = next.actors.find(a => a.companionId === companionId && a.roomId === next.roomId);
+      if (!actor) return { state, applied: false };
+      actor.mode = "stay";
+      return { state: next, applied: true, effectText: "停留在原地等你。" };
+    }
+    case "move_to": {
+      const target = resolveMoveTarget(next, action.target);
+      if (!target) return { state, applied: false };
+      ensureActorAt(target, "stay");
+      return { state: next, applied: true, effectText: "走了过去查看。" };
+    }
+    case "meal": {
+      if (!hasMealTable(next)) return { state, applied: false };
+      const table = next.objects.find(o => o.roomId === next.roomId && o.itemId === "crafted_table");
+      if (table) ensureActorAt({ x: table.x, y: table.y }, "stay");
+      next.events.push(bump("meal", "你们在亲手拼好的木桌旁坐下，一起吃了一顿饭。", next.roomId, [companionId]));
+      return { state: next, applied: true, effectText: "在木桌旁和你一起吃了顿饭。" };
+    }
+    case "emote": {
+      return { state: next, applied: true };
+    }
+    case "leave": {
+      const beforeCount = next.actors.length;
+      next.actors = next.actors.filter(a => a.companionId !== companionId);
+      if (next.actors.length === beforeCount) return { state, applied: false };
+      return { state: next, applied: true, effectText: "向你道别后离开了这里。" };
+    }
+    default:
+      return { state, applied: false };
+  }
+}
+
 /** Movement is free-form; it never consumes an action id or a model call. */
 export function move(state: WorldState, dir: Direction): { state: WorldState; moved: boolean } {
   const next = structuredClone(state);
@@ -261,8 +504,10 @@ export function move(state: WorldState, dir: Direction): { state: WorldState; mo
   if (!tileOpen(next, next.roomId, target.x, target.y) || blocksWalking(next, target.x, target.y, next.roomId)) {
     return { state: next, moved: false };
   }
+  const prev = { x: next.x, y: next.y };
   next.x = target.x;
   next.y = target.y;
+  trailFollowers(next, prev);
   return { state: next, moved: true };
 }
 
@@ -285,11 +530,13 @@ export function enterTemplate(state: WorldState, templateId: string, entry?: { x
     }
     next.events.push(bump("awakened", firstWords(template), room.id));
   }
+  const fromRoomId = next.roomId;
   const spot = entry ?? template.entry;
   next.roomId = room.id;
   next.x = spot.x;
   next.y = spot.y;
   next.facing = "up";
+  bringFollowers(next, fromRoomId);
   return next;
 }
 
@@ -301,20 +548,84 @@ function firstWords(template: AreaTemplate): string {
     case "plaza": return "你第一次来到旧城广场。广场中央空着一座灯座。";
     case "hill": return "你第一次爬上后山草坡。整座旧城在脚下。";
     case "oldcity": return "你第一次走出旧城广场的东门。灰烬落在一座环着巨钟的荒废旧城里。";
+    case "rustyard": return "你穿过旧城环东北侧的铁门，踏入锈铁仓库区。灰烬之下，十二生肖的局仍在运转。";
     default: return `你第一次来到${template.name}。`;
   }
+}
+
+/** Facing direction pointing inward from the nearest back door, so you never stare at the wall you just entered from. */
+function inwardFacing(template: AreaTemplate, fromTemplateId: string, spot: { x: number; y: number }): Direction {
+  const candidates = template.doors
+    .filter(d => d.to === fromTemplateId)
+    .map(d => ({ d, dist: Math.abs(d.x - spot.x) + Math.abs(d.y - spot.y) }))
+    .sort((a, b) => a.dist - b.dist);
+  const back = candidates[0]?.d;
+  if (!back || candidates[0].dist > 2) return "up";
+  const dx = spot.x - back.x;
+  const dy = spot.y - back.y;
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "right" : "left";
+  if (dy !== 0) return dy > 0 ? "down" : "up";
+  return "up";
 }
 
 export function enterDoor(state: WorldState, door: WorldDoor): WorldState {
   const locked = doorLocked(state, door);
   if (locked) throw new WorldError(403, "world_door_locked", locked);
-  return enterTemplate(state, door.to, door.entry);
+  const fromId = currentTemplate(state).id;
+  const entered = enterTemplate(state, door.to, door.entry);
+  const target = areaOf(door.to);
+  if (target) entered.facing = inwardFacing(target, fromId, door.entry);
+  return entered;
+}
+
+/**
+ * Canon awakening prerequisites: an Echo cannot be awakened for free; each
+ * requires experiencing a specific world event, discovery, or Zodiac trial.
+ * Returns `null` when ready to awaken, or a readable Chinese hint otherwise.
+ */
+export function abilityUnlockHint(state: WorldState, ability: WorldAbilityId): string | null {
+  const visited = (id: string) => state.rooms.some(r => r.templateId === id);
+  const cleared = state.clearedGames ?? [];
+  switch (ability) {
+    case "origin":
+      return visited("station") || visited("oldcity") || visited("rustyard")
+        ? null
+        : "走出起始小屋、踏入旧车站直面断路时，才会触动「原物」的觉醒契机。";
+    case "shift":
+      return visited("station") || visited("oldcity") || visited("rustyard")
+        ? null
+        : "踏入旧车站、看到被水沟隔开的桥板时，才会触动「挪移」的觉醒契机。";
+    case "craft":
+      return state.recipes.includes("lamp") || state.recipes.includes("table")
+        ? null
+        : "先在旧车站点击坏掉的站台灯「看懂结构」（或拆解旧木箱），方能觉醒「巧物」。";
+    case "leap":
+      return state.anchors.length >= 1
+        ? null
+        : "先走近并点亮至少 1 座传送锚点，方能感应空间节点并觉醒「跃迁」。";
+    case "verdant":
+      return visited("oldcity") && ((state.residents?.length ?? 0) >= 1 || state.anchors.length >= 2)
+        ? null
+        : "踏入旧城环并以「生生不息」唤出 1 位烟火居民（或点亮 2 座锚点）后，方能觉醒「茂木」。";
+    case "snatch":
+      return cleared.includes("rustyard:ren_rat")
+        ? null
+        : "在外域一「锈铁仓库区」通关「人鼠 · 仓库寻道」后，方能觉醒原著回响「探囊」。";
+    case "keen_ear":
+      return cleared.includes("rustyard:ren_rabbit")
+        ? null
+        : "在外域一「锈铁仓库区」通关「人兔 · 锁死密室」后，方能觉醒原著回响「灵闻」。";
+    default:
+      return null;
+  }
 }
 
 /** 生生不息 owns creating a companion; 原物 only makes objects the user already knows. */
 export function awaken(state: WorldState, ability: WorldAbilityId): WorldState {
   if (!isWorldAbility(ability)) throw invalid();
   if (state.abilities.includes(ability)) throw conflict();
+  const locked = abilityUnlockHint(state, ability);
+  if (locked) throw new WorldError(403, "world_awaken_locked", locked);
   const next = structuredClone(state);
   next.abilities.push(ability);
   next.events.push(bump("awakened", `你觉醒了「${WORLD_ABILITIES[ability].name}」。`, next.roomId));
@@ -328,34 +639,68 @@ export type WorldAction =
   | { kind: "path"; steps: { x: number; y: number; facing: Direction }[] }
   | { kind: "awaken"; ability: WorldAbilityId }
   | { kind: "origin"; itemId: "stone"; x: number; y: number }
+  | { kind: "origin:material"; itemId: "stone" | "timber" }
   | { kind: "shift"; objectId: string; x: number; y: number }
   | { kind: "pick"; objectId: string }
   | { kind: "place"; itemId: string; x: number; y: number }
   | { kind: "learn"; structure: "lamp" }
   | { kind: "repair"; objectId: string }
   | { kind: "invite"; companionId: string }
+  | { kind: "actor:action"; companionId: string; actorAction: WorldActorAction }
   | { kind: "room:create"; name: string }
   | { kind: "room:visit"; roomId: string }
   | { kind: "salvage"; objectId?: string }
   | { kind: "craft:table" }
+  | { kind: "craft:item"; itemId: "fence" | "lantern_post" | "flower_box" }
+  | { kind: "verdant"; x: number; y: number }
   | { kind: "meal"; companionId: string }
   | { kind: "event"; text: string }
   | { kind: "remember"; eventId: string }
   | { kind: "anchor:light"; anchorId: string }
   | { kind: "leap"; anchorId: string }
+  | { kind: "resident:summon"; residentId: string }
+  | { kind: "ally:meet"; allyId: string }
+  | { kind: "ally:select"; allyId: string | null }
+  | { kind: "trait:set"; companionId: string; primary: CompanionTraitId; secondary?: CompanionTraitId }
+  | { kind: "vignette:trigger"; vignetteId: string; companionId: string; companionName?: string; matched?: boolean }
+  | { kind: "zodiac:start"; gameId: string; companionId?: string; companionName?: string; companionTrait?: CompanionTraitId }
+  | { kind: "zodiac:choice"; choiceId: string }
+  | { kind: "zodiac:echo"; ability: WorldAbilityId }
+  | { kind: "zodiac:assist" }
+  | { kind: "zodiac:leave" }
   | { kind: "encounter:start" }
   | { kind: "encounter:leave" }
   | { kind: "encounter:move"; dir: Direction };
 
 const RECIPE_LAMP = { id: "lamp", parts: 1 };
 
+export const CRAFT_RECIPES: Record<"fence" | "lantern_post" | "flower_box", { name: string; costs: Record<string, number>; description: string }> = {
+  fence: { name: "木篱笆", costs: { timber: 1 }, description: "消耗 1 份旧木料，围出温暖的院落边界" },
+  flower_box: { name: "花木箱", costs: { timber: 1 }, description: "消耗 1 份旧木料，为街角添一抹野花" },
+  lantern_post: { name: "暖光路灯", costs: { timber: 1, stone: 1 }, description: "消耗 1 份旧木料与 1 块石块，照亮暗沉废土" }
+};
+
+/** 0..1 score representing how far the player has transformed the End-Land into a living home. */
+export function worldRenewalScore(state: WorldState): number {
+  const anchorPart = Math.min(1, state.anchors.length / 7) * 0.35;
+  const restoredCount = Object.keys(state.restoredTiles ?? {}).length;
+  const verdantPart = Math.min(1, restoredCount / 16) * 0.35;
+  const builtCount = state.objects.filter(o => ["fence", "lantern_post", "flower_box", "crafted_table", "fixed_lamp"].includes(o.itemId)).length;
+  const builtPart = Math.min(1, builtCount / 6) * 0.2;
+  const abilityPart = Math.min(1, state.abilities.length / 5) * 0.1;
+  return Math.min(1, anchorPart + verdantPart + builtPart + abilityPart);
+}
+
 export function requiresAbility(action: WorldAction): WorldAbilityId | null {
   switch (action.kind) {
-    case "origin": return "origin";
+    case "origin":
+    case "origin:material": return "origin";
     case "shift": return "shift";
     case "leap": return "leap";
+    case "verdant": return "verdant";
     case "repair":
-    case "craft:table": return "craft";
+    case "craft:table":
+    case "craft:item": return "craft";
     default: return null;
   }
 }
@@ -376,7 +721,9 @@ function stepOnto(state: WorldState, step: { x: number; y: number; facing: Direc
   }
   if (Math.abs(step.x - next.x) + Math.abs(step.y - next.y) !== 1) throw invalid();
   if (!tileOpen(next, next.roomId, step.x, step.y) || blocksWalking(next, step.x, step.y, next.roomId)) throw invalid();
+  const prev = { x: next.x, y: next.y };
   next.x = step.x; next.y = step.y;
+  trailFollowers(next, prev);
   return next;
 }
 
@@ -429,6 +776,14 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
         x: action.x, y: action.y, state: intoGap ? "bridge" : "on-floor"
       });
       next.events.push(bump("built", `${WORLD_ABILITIES.origin.name}：把${action.itemId === "stone" ? "石块" : "物件"}放在了这里。`, next.roomId));
+      return next;
+    }
+    case "origin:material": {
+      if (action.itemId !== "stone" && action.itemId !== "timber") throw invalid();
+      const next = structuredClone(state);
+      next.inventory[action.itemId] = Math.min(99, (next.inventory[action.itemId] ?? 0) + 1);
+      const label = action.itemId === "timber" ? "旧木料" : "石块";
+      next.events.push(bump("built", `${WORLD_ABILITIES.origin.name}：凭空造出了一份额外的${label}。`, next.roomId));
       return next;
     }
     case "shift": {
@@ -506,9 +861,13 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
       const next = structuredClone(state);
       const spot = nearbyFree(next, { x: next.x, y: next.y });
       next.actors = next.actors.filter(a => a.companionId !== action.companionId);
-      next.actors.push({ companionId: action.companionId, roomId: next.roomId, ...spot });
+      next.actors.push({ companionId: action.companionId, roomId: next.roomId, ...spot, mode: "stay", facing: faceToward(spot, next) });
       next.events.push(bump("invited", "你邀约的人来到了这里。", next.roomId, [action.companionId]));
       return next;
+    }
+    case "actor:action": {
+      const outcome = applyActorAction(state, action.companionId, action.actorAction);
+      return outcome.state;
     }
     case "room:create": {
       if (currentTemplate(state).id !== "cabin") throw new WorldError(409, "world_home_required", "先回起始小屋，再开辟一间房。");
@@ -524,6 +883,86 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
     case "room:visit": return visitHomeRoom(state, action.roomId);
     case "anchor:light": return lightAnchor(state, action.anchorId);
     case "leap": return leapTo(state, action.anchorId);
+    case "resident:summon": {
+      const resident = residentById(action.residentId);
+      if (!resident) throw missing();
+      if (!state.rooms.some(r => r.templateId === resident.templateId)) {
+        throw new WorldError(409, "world_area_unvisited", "先踏入旧城环，再以「生生不息」唤起街角烟火。");
+      }
+      const next = structuredClone(state);
+      next.residents ??= [];
+      if (next.residents.includes(resident.id)) return state;
+      next.residents.push(resident.id);
+      const room = next.rooms.find(r => r.templateId === resident.templateId);
+      next.events.push(bump("resident", `生生不息：你在旧城环唤出了「${resident.name} · ${resident.role}」，街角添了几分烟火气。`, room?.id ?? next.roomId));
+      return next;
+    }
+    case "ally:meet": {
+      const ally = allyById(action.allyId);
+      if (!ally) throw missing();
+      if (ally.source.kind !== "story") {
+        throw new WorldError(403, "world_ally_trial_only", "这位良人只能在对应的生肖游戏场地中并肩脱险后结识。");
+      }
+      if (currentTemplate(state).id !== ally.areaId) {
+        throw new WorldError(409, "world_wrong_room", "先前往外域剧情路口与对方相遇。");
+      }
+      const next = structuredClone(state);
+      next.metAllies ??= [];
+      const firstMeet = !next.metAllies.includes(ally.id);
+      if (firstMeet) {
+        next.metAllies.push(ally.id);
+        next.events.push(bump("invited", `在赤红废墟路途上结识了「${ally.name}（${ally.title}）」，对方愿意陪你一起闯关。`, next.roomId));
+      }
+      next.activeAllyId = ally.id;
+      return next;
+    }
+    case "ally:select": {
+      const next = structuredClone(state);
+      if (!action.allyId) {
+        next.activeAllyId = null;
+        return next;
+      }
+      if (!(next.metAllies ?? []).includes(action.allyId)) {
+        throw new WorldError(404, "world_ally_unknown", "还没有在外域结识这位角色。");
+      }
+      next.activeAllyId = action.allyId;
+      return next;
+    }
+    case "trait:set": {
+      if (!isCompanionTrait(action.primary)) throw invalid();
+      if (action.secondary !== undefined && (!isCompanionTrait(action.secondary) || action.secondary === action.primary)) throw invalid();
+      const next = structuredClone(state);
+      next.companionTraits ??= {};
+      next.companionTraits[action.companionId] = {
+        primary: action.primary,
+        ...(action.secondary ? { secondary: action.secondary } : {})
+      };
+      return next;
+    }
+    case "vignette:trigger": {
+      const vignette = vignetteById(action.vignetteId);
+      if (!vignette) throw missing();
+      if (currentTemplate(state).id !== vignette.templateId) {
+        throw new WorldError(409, "world_wrong_room", "先来到旧城环再触发这处奇遇。");
+      }
+      const dist = Math.abs(vignette.x - state.x) + Math.abs(vignette.y - state.y);
+      if (dist > 3) throw new WorldError(400, "world_too_far", "再走近一些才能看清这里的动静。");
+      const actor = state.actors.find(a => a.companionId === action.companionId && a.roomId === state.roomId);
+      if (!actor) throw new WorldError(409, "world_companion_required", "需要有一位同行的人物在身边，才能一起触发这处奇遇。");
+      const next = structuredClone(state);
+      next.completedVignettes ??= [];
+      if (next.completedVignettes.includes(vignette.id)) return state;
+      next.completedVignettes.push(vignette.id);
+      const matched = action.matched === true;
+      const rewards = matched ? vignette.matchedReward : vignette.fallbackReward;
+      for (const [itemId, qty] of Object.entries(rewards)) {
+        next.inventory[itemId] = Math.min(99, (next.inventory[itemId] ?? 0) + qty);
+      }
+      const name = action.companionName?.trim() || "同行者";
+      const story = matched ? vignette.matchedText(name) : vignette.fallbackText(name);
+      next.events.push(bump("vignette", `${vignette.title}：${story}`, next.roomId, [action.companionId]));
+      return next;
+    }
     case "salvage": {
       if (currentTemplate(state).id !== "station") throw new WorldError(409, "world_station_required", "在旧车站可以回收木箱里的材料。");
       const next = structuredClone(state);
@@ -550,6 +989,40 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
       next.events.push(bump("built", "巧物：你用带回的旧木料拼好了一张木桌。", next.roomId));
       return next;
     }
+    case "craft:item": {
+      const recipe = CRAFT_RECIPES[action.itemId];
+      if (!recipe) throw invalid();
+      for (const [mat, qty] of Object.entries(recipe.costs)) {
+        if ((state.inventory[mat] ?? 0) < qty) throw new WorldError(409, "world_no_material", `材料不够，打造${recipe.name}需要更多原料（可用「原物」造出）。`);
+      }
+      const next = structuredClone(state);
+      for (const [mat, qty] of Object.entries(recipe.costs)) {
+        next.inventory[mat] = (next.inventory[mat] ?? 0) - qty;
+      }
+      next.inventory[action.itemId] = (next.inventory[action.itemId] ?? 0) + 1;
+      next.events.push(bump("built", `巧物：你亲手打造了一件「${recipe.name}」。`, next.roomId));
+      return next;
+    }
+    case "verdant": {
+      const template = currentTemplate(state);
+      const kind = tileAt(template, action.x, action.y);
+      if (!["ash", "grass", "cobble", "floor"].includes(kind) || doorAt(template, action.x, action.y)) {
+        throw new WorldError(400, "world_illegal_tile", "这里无法催生草木，选一块灰烬地或空地试试。");
+      }
+      const next = structuredClone(state);
+      next.restoredTiles ??= {};
+      const key = `${next.roomId}:${action.x},${action.y}`;
+      const currentStage = next.restoredTiles[key];
+      const nextStage: "grass" | "flower" | "tree" =
+        !currentStage ? (kind === "grass" ? "flower" : "grass") :
+        currentStage === "grass" ? "flower" :
+        "tree";
+      if (currentStage === "tree") return state;
+      next.restoredTiles[key] = nextStage;
+      const stageText = nextStage === "grass" ? "灰烬地上冒出了青翠草芽" : nextStage === "flower" ? "草丛间绽开了几朵野花" : "一棵枝叶饱满的绿树破土长成";
+      next.events.push(bump("built", `茂木：${stageText}。`, next.roomId));
+      return next;
+    }
     case "meal": {
       if (!hasMealTable(state) || !state.actors.some(actor => actor.roomId === state.roomId && actor.companionId === action.companionId)) {
         throw new WorldError(409, "world_meal_unavailable", "在自己的房间放好木桌，再邀约一位人物来一起吃饭。");
@@ -574,7 +1047,100 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
     case "encounter:start": return startEncounter(state);
     case "encounter:leave": return retreatEncounter(state, "你主动撤回了起始小屋。");
     case "encounter:move": return moveEncounter(state, action.dir);
+    case "zodiac:start": {
+      const trial = trialById(action.gameId);
+      if (!trial) throw missing();
+      if (currentTemplate(state).id !== trial.areaId) {
+        throw new WorldError(409, "world_wrong_room", "先前往锈铁仓库区对应的生肖场地。");
+      }
+      const locked = trialLockedReason(trial, state.clearedGames ?? []);
+      if (locked) throw new WorldError(403, "world_trial_locked", locked);
+      const next = structuredClone(state);
+      let companion = action.companionId && action.companionName && action.companionTrait
+        ? { id: action.companionId, name: action.companionName, trait: action.companionTrait }
+        : null;
+      if (!companion && next.activeAllyId) {
+        const ally = allyById(next.activeAllyId);
+        if (ally) companion = { id: ally.id, name: ally.name, trait: ally.trait };
+      }
+      next.zodiacGame = startZodiacSession(trial, companion);
+      return next;
+    }
+    case "zodiac:choice": {
+      if (!state.zodiacGame || state.zodiacGame.status !== "active") {
+        throw new WorldError(400, "world_no_trial", "当前没有进行中的生肖游戏。");
+      }
+      const next = structuredClone(state);
+      const res = applyZodiacChoice(next.zodiacGame!, action.choiceId);
+      next.zodiacGame = res.session;
+      if (res.won) finalizeZodiacWin(next, res.session.gameId);
+      return next;
+    }
+    case "zodiac:echo": {
+      if (!state.zodiacGame || state.zodiacGame.status !== "active") {
+        throw new WorldError(400, "world_no_trial", "当前没有进行中的生肖游戏。");
+      }
+      if (!state.abilities.includes(action.ability)) throw notAwake(action.ability);
+      const next = structuredClone(state);
+      const res = applyZodiacEcho(next.zodiacGame!, action.ability, next.abilities);
+      next.zodiacGame = res.session;
+      if (res.won) finalizeZodiacWin(next, res.session.gameId);
+      return next;
+    }
+    case "zodiac:assist": {
+      if (!state.zodiacGame || state.zodiacGame.status !== "active") {
+        throw new WorldError(400, "world_no_trial", "当前没有进行中的生肖游戏。");
+      }
+      const next = structuredClone(state);
+      const res = applyZodiacCompanionAssist(next.zodiacGame!);
+      next.zodiacGame = res.session;
+      return next;
+    }
+    case "zodiac:leave": {
+      const next = structuredClone(state);
+      const wasLostTian = next.zodiacGame?.status === "lost" && trialById(next.zodiacGame.gameId)?.tier === "tian";
+      next.zodiacGame = null;
+      if (wasLostTian && currentTemplate(next).id === "rustyard") {
+        next.x = 6;
+        next.y = 26;
+      }
+      return next;
+    }
     default: throw invalid();
+  }
+}
+
+function finalizeZodiacWin(next: WorldState, gameId: string) {
+  const trial = trialById(gameId);
+  if (!trial) return;
+  next.clearedGames ??= [];
+  const firstClear = !next.clearedGames.includes(trial.id);
+  if (firstClear) {
+    next.clearedGames.push(trial.id);
+    next.dao = (next.dao ?? 0) + trial.rewardDao;
+    for (const [itemId, qty] of Object.entries(trial.rewardItems)) {
+      next.inventory[itemId] = Math.min(99, (next.inventory[itemId] ?? 0) + qty);
+    }
+    // Only attach chat Companion ids to memory-eligible events (pixel-world allies start with "ally:").
+    const cid = next.zodiacGame?.companionId;
+    const helper = cid && !cid.startsWith("ally:") ? [cid] : undefined;
+    const helperText = next.zodiacGame?.companionName ? `（与${next.zodiacGame.companionName}并肩破局）` : "";
+    next.events.push(bump(
+      "zodiac",
+      `通关${TIER_LABELS[trial.tier]}生肖游戏「${trial.title}」${helperText}，获得 ${trial.rewardDao} 枚「道」。`,
+      next.roomId,
+      helper
+    ));
+    // Recruit any pixel-world ally who survived this Zodiac trial alongside the player.
+    const recruited = allyRecruitedByTrial(trial.id);
+    if (recruited) {
+      next.metAllies ??= [];
+      if (!next.metAllies.includes(recruited.id)) {
+        next.metAllies.push(recruited.id);
+        if (!next.activeAllyId) next.activeAllyId = recruited.id;
+        next.events.push(bump("invited", `在「${trial.title}」中并肩脱险，正式结识了「${recruited.name}（${recruited.title}）」！`, next.roomId));
+      }
+    }
   }
 }
 
@@ -588,9 +1154,12 @@ function visitHomeRoom(state: WorldState, roomId: string): WorldState {
   if (!room) throw missing();
   if (roomId === state.roomId) return state;
   const next = structuredClone(state);
+  const fromRoomId = next.roomId;
   next.roomId = roomId;
   const spot = nearbyFree(next, ROOM_TEMPLATES.room.entry);
-  return { ...next, ...spot, facing: "up" };
+  next.x = spot.x; next.y = spot.y; next.facing = "up";
+  bringFollowers(next, fromRoomId);
+  return next;
 }
 
 const ANCHOR_REACH = 1;
@@ -603,9 +1172,10 @@ function lightAnchor(state: WorldState, anchorId: string): WorldState {
   if (!anchor) throw anchorsMissing(anchorId);
   if (anchor.templateId !== currentTemplate(state).id) throw anchorsMissing(anchorId);
   if (state.anchors.includes(anchorId)) return state;
-  const reach = Math.abs(anchor.x - state.x) + Math.abs(anchor.y - state.y);
-  // The footprint is two tiles tall, so standing on either counts as close.
-  const onMarker = reach <= ANCHOR_REACH || (anchor.x === state.x && anchor.y - 1 === state.y);
+  const reachBottom = Math.abs(anchor.x - state.x) + Math.abs(anchor.y - state.y);
+  const reachTop = Math.abs(anchor.x - state.x) + Math.abs((anchor.y - 1) - state.y);
+  // The marker spans two tiles vertically; standing on or beside either tile counts as close.
+  const onMarker = reachBottom <= ANCHOR_REACH || reachTop <= ANCHOR_REACH;
   if (!onMarker) throw new WorldError(400, "world_anchor_far", "走近一点才看得清这座锚点。");
   const next = structuredClone(state);
   next.anchors.push(anchorId);

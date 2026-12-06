@@ -133,5 +133,16 @@ export async function deleteLocalAccount() {
   const next = { ...document, accounts: document.accounts.filter(item => item.id !== session.userId) };
   await commitDocument(next);
   document = next;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.removeItem(`world-hotbar:${session.userId}`);
+      window.localStorage.removeItem(`world-relics:${session.userId}`);
+      const fogPrefix = `world-fog:${session.userId}:`;
+      for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+        const key = window.localStorage.key(i);
+        if (key?.startsWith(fogPrefix)) window.localStorage.removeItem(key);
+      }
+    }
+  } catch { /* Ignore storage cleanup errors in restricted/headless contexts. */ }
   clearLocalSession();
 }

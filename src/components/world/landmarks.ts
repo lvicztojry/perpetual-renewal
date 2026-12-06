@@ -22,7 +22,7 @@ export type Landmark = {
 
 export const REGION_LANDMARKS: Record<string, Landmark[]> = {
   oldcity: [
-    { key: "clockTower", x: 34, y: 17, look: "巨钟的钟面停在十二，锈得看不清原来的颜色。塔门推不动。" },
+    { key: "clockTower", x: 33, y: 21, look: "巨钟悬在残破的石铁门架下，铜身生满青锈；一旁立着块漆黑的巨型显示屏，仿佛只在回响响起时才会亮起。" },
     { key: "cabinShell", x: 13, y: 15, look: "一栋矮房子的外景，墙上还留着挂过门牌的位置。门虚掩着，能进去。" },
     { key: "stationShell", x: 44, y: 11, look: "旧车站的外墙，站名牌上的字快被磨平了。侧门还开得动。" },
     { key: "carriage", x: 19, y: 7, look: "一列旧车厢停在断轨上，玻璃全碎了，座位里积着灰。" },
@@ -40,6 +40,19 @@ export const REGION_LANDMARKS: Record<string, Landmark[]> = {
     { key: "deadTree", x: 6, y: 10, look: "枯树，枝干像伸出去的手。" },
     { key: "deadTree", x: 47, y: 33, look: "一棵枯树，树皮早掉光了。" },
     { key: "deadTree", x: 61, y: 33, look: "枯树在灰里站了很久。" }
+  ],
+  rustyard: [
+    { key: "carriage", x: 28, y: 5, look: "一截倾覆在赤红灰烬里的旧车厢，铁皮早被红雾蚀透。" },
+    { key: "deadScreen", x: 38, y: 21, look: "外域路边残破的旧显示屏，玻璃裂成蛛网，映出暗红的天空。" },
+    { key: "lampPost", x: 10, y: 24, look: "熄灭的路灯歪斜在赤红尘土里，灯罩已经碎裂。" },
+    { key: "lampPost", x: 31, y: 24, look: "锈蚀的铁灯杆上留着前人刻下的警告：“别信羊的话。”" },
+    { key: "lampPost", x: 64, y: 24, look: "高台前的断灯杆，远处隐约能望见天羊的身影。" },
+    { key: "powerPole", x: 21, y: 16, look: "倾斜的配电杆，断线在暗红风里微微晃动。" },
+    { key: "powerPole", x: 22, y: 36, look: "锈死的高压杆，下面压着半块褪色的生肖告示牌。" },
+    { key: "powerPole", x: 49, y: 17, look: "配电杆缠满干枯的铁丝。" },
+    { key: "deadTree", x: 8, y: 30, look: "在赤红天幕下彻底枯死的树干，像焦黑的骨爪。" },
+    { key: "deadTree", x: 32, y: 42, look: "枯树，树根埋在发暗发红的残土里。" },
+    { key: "deadTree", x: 66, y: 35, look: "一棵枯死多年的老树，枝桠指向东端高台。" }
   ]
 };
 

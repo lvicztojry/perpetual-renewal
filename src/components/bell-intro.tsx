@@ -141,19 +141,25 @@ export function BellIntro({ showReplay = false }: { showReplay?: boolean }) {
   }, [open, stopAudio, clearTimer]);
 
   useEffect(() => {
-    // Freeze the fallback if either matched layer is missing or late.
+    if (assetsReady) return;
     let active = true;
-    const deadline = window.setTimeout(() => { active = false; }, 1_500);
-    const images = ["/visuals/bell-scene.png", "/visuals/bell-isolated.png"].map((src) => {
-      const image = new Image();
-      image.src = src;
-      return image;
-    });
-    void Promise.all(images.map((image) => image.decode())).then(() => {
-      if (active) setAssetsReady(true);
-    }).catch(() => {}).finally(() => window.clearTimeout(deadline));
-    return () => { active = false; window.clearTimeout(deadline); };
-  }, []);
+    const loadImage = (src: string) =>
+      new Promise<void>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error(`Failed to load ${src}`));
+        image.src = src;
+        if (typeof image.decode === "function") {
+          image.decode().then(() => resolve()).catch(() => {
+            if (image.complete && image.naturalWidth > 0) resolve();
+          });
+        }
+      });
+    void Promise.all(["/visuals/bell-scene.png", "/visuals/bell-isolated.png"].map(loadImage))
+      .then(() => { if (active) setAssetsReady(true); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [assetsReady, phase]);
 
   useEffect(() => {
     if (phase === "hidden") return;

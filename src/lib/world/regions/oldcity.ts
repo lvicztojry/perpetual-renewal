@@ -36,16 +36,16 @@ export const OLD_CITY: AreaTemplate = {
     " #Waaaaaaaaaaa,,aaaaaaaaaaaaaaaaaaaccaaaaaaaFFFFFFaaaaaa,,aaaaaaaaaaaW# ",
     " #WaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaccaaaaaaaFFFFFFaaaaaaaaaaaaaaaaaaaW# ",
     " #WaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaccaaaaaaaFFFDFFaaaaaaaaaaaaaaaaaaaW# ",
-    " #WaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccaaaaaaaaaaaaaaW# ",
+    " #WaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccaaaaaaaaaaaaaaD# ",
     " #WaaaaaaaaaaFFFFacccccccccccccccccccccccccccccccccccccaaaaaaaaaaaaaaW# ",
     " #WaaaaaaaaaaFFFFacccccccccccccccccccccccccccccccccccccaaaaaaaaaaaaaaW# ",
     " #WaaaaaaaaaaFDFFacccaaaaaaaaaaaaaaccaaaaaaaaaaaaaaacccaaaaaaaaaaaaaaW# ",
     " #WaaaaaaaaaaaaaaacccaaaaaaaaaaaaaaccaaaaaaaaaaaaaaacccaaaaaaaaaaaaaaW# ",
-    " #WaaaaaaaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
-    " #WaaaaaaaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
-    " #WaaaaaaaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
-    " #Wa====aaaaaaaaaacccaaaaaaaccccccFFFFcccccccaaaaaaac,,aaaaaaaaaaaaaaD# ",
-    " #Wa===cccccccccccccccccccccccccccFDFFccccccccccccccccccccaaaaaaaaaaaW# ",
+    " #WaaaaaaaaaaaaaaacccaaaaaaacccccFFFFFFccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
+    " #WaaaaaaaaaaaaaaacccaaaaaaacccccFFFFFFccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
+    " #WaaaaaaaaaaaaaaacccaaaaaaacccccFFFFFFccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
+    " #Wa====aaaaaaaaaacccaaaaaaacccccFFFFFFccccccaaaaaaac,,aaaaaaaaaaaaaaD# ",
+    " #Wa===ccccccccccccccccccccccccccFFFFFFccccccccccccccccccccaaaaaaaaaaW# ",
     " #Wa===cccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaW# ",
     " #Wa===cccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaW# ",
     " #Wa===ccccaaaaaaacccaaaaaaacccccccccccccccccaaaaaaacccaaaaaaaaaaaaaaW# ",
@@ -89,7 +89,9 @@ export const OLD_CITY: AreaTemplate = {
     { x: 47, y: 11, to: "station", entry: { x: 12, y: 4 }, art: "door" },
     // The hill path opens in the east wall, between the ash field and the shelf
     // of ground by the dead screen.
-    { x: 69, y: 20, to: "hill", entry: { x: 9, y: 4 }, art: "door" }
+    { x: 69, y: 20, to: "hill", entry: { x: 10, y: 4 }, art: "arch" },
+    // North-east outer gate leading to Outer Region 1: Rustyard (Zodiac trials).
+    { x: 69, y: 12, to: "rustyard", entry: { x: 3, y: 26 }, art: "arch" }
   ],
   entry: { x: 5, y: 22 }
 };

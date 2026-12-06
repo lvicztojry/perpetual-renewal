@@ -14,7 +14,7 @@
 | 样式 | `site/styles.css` |
 | 图片 | `site/assets/`（从 `public/visuals/` 压缩而来） |
 
-构建脚本 `scripts/build-site.mjs` 会校验：`release-notes.json` 第一条的版本号必须等于 `native/package.json` 的版本，`site.json` 的 `version` 也必须一致。版本没对齐时构建直接失败，避免网站上挂着旧版本号。
+构建脚本 `scripts/build-site.mjs` 会校验：`release-notes.json` 第一条的版本号必须等于 `native/package.json` 的源码版本，`site.json` 的公开下载 `version` 也必须存在于 `release-notes.json` 中，且站点仅渲染公开版本及其历史记录。版本不满足约束时构建直接失败，避免网站上挂着未对齐或不存在的版本号。
 
 页面结构和固定文案写在 `scripts/build-site.mjs` 的模板里；下载地址、人物名单和提示文案等配置改 `site/site.json`，改完重新构建。`docs/DEVELOPMENT_LOG.md` 由 `src/lib/release-notes.json` 生成，不手工编辑。
 

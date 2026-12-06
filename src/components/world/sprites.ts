@@ -41,9 +41,19 @@ const ASH_P = { a: "#7a7568", s: "#68645a", d: "#514e46", A: "#918c7d" };
 const RAIL_P = { a: "#6e6a5f", d: "#524f46", A: "#8a8578", w: "#6a4a2d", W: "#8a6238", b: "#3a2a1b", s: "#b7ac93", r: "#8a4f2c" };
 const FACADE_P = { K: "#211a13", k: "#2f271d", p: "#8a7a62", P: "#9c8b71", d: "#6e604c", w: "#6b4a2c", W: "#8a6238", s: "#4a3a26", S: "#a49a86" };
 const WRECK_P = { K: "#191410", B: "#a87c55", b: "#875f3d", p: "#6a4a2d", d: "#3a2a1b", r: "#8a4f2c" };
-const PLAYER_P = { K: "#1a1512", H: "#3f3023", h: "#6b5236", S: "#f2d3ab", s: "#cfa579", E: "#241c15", C: "#2f6a63", c: "#1f4a45", B: "#57a196", P: "#2c3a3c", D: "#141b1c" };
-const COMPANION_P = { K: "#1d1620", H: "#e6e0ec", h: "#c2b9cf", S: "#f2d3ab", s: "#cfa579", E: "#241d17", C: "#a2606a", c: "#7a444e", B: "#e8b6b8", P: "#41323a", D: "#241a20" };
+const PLAYER_P = { K: "#120e0e", H: "#3a271f", h: "#694836", l: "#91694f", S: "#f8d8b4", s: "#d9a980", E: "#171110", F: "#d65a44", f: "#943528", C: "#2d5c58", c: "#1d3d3b", B: "#4b8a82", P: "#2a2d34", D: "#16181c" };
+const COMPANION_P = { K: "#140f16", H: "#7d6f8f", h: "#bfb4cf", l: "#ebe6f5", S: "#f8d8b4", s: "#d9a980", E: "#1c131f", F: "#f0d4b8", f: "#ba997b", C: "#a84a5b", c: "#732e3c", B: "#d47282", P: "#352836", D: "#1a131c" };
+export const COMPANION_PALETTES: Record<string, string>[] = [
+  COMPANION_P,
+  { K: "#14100d", H: "#694528", h: "#a37043", l: "#d6a46e", S: "#f8d8b4", s: "#d9a980", E: "#1c140e", F: "#e8dec6", f: "#b0a386", C: "#466e50", c: "#2c4a35", B: "#6ea17a", P: "#2f2c26", D: "#171512" },
+  { K: "#0f131c", H: "#2a3854", h: "#4d6794", l: "#85a4d1", S: "#f8d8b4", s: "#d9a980", E: "#141926", F: "#dce6f2", f: "#96acc4", C: "#475a85", c: "#2c3957", B: "#7088bd", P: "#222838", D: "#121620" },
+  { K: "#170e0e", H: "#422424", h: "#753f39", l: "#ab665a", S: "#f8d8b4", s: "#d9a980", E: "#1f1212", F: "#f2d8b3", f: "#bd9c71", C: "#944438", c: "#612921", B: "#c26555", P: "#332524", D: "#1a1212" }
+];
 const WOOD_P = { K: "#241a10", w: "#7a5a36", W: "#a0744a", L: "#c0955f", d: "#553d22" };
+const FENCE_P = { K: "#18120c", W: "#c29258", w: "#96693a", d: "#614122", l: "#e0b67e" };
+const LANTERN_POST_ITEM_P = { K: "#16110c", w: "#7d5630", W: "#a87948", d: "#4d341c", S: "#8a8578", s: "#5c574d", Y: "#ffe299", L: "#fff7dc" };
+const FLOWER_BOX_P = { K: "#18130e", w: "#8a5f36", W: "#b58550", d: "#593b1f", g: "#487538", G: "#75ab4f", r: "#e86874", y: "#ffe074", b: "#7ec4e8" };
+const LUSH_TREE_P = { K: "#131c11", t: "#6b4728", T: "#8c5f36", d: "#244721", g: "#3d6e32", G: "#5e9944", l: "#8ec75b", y: "#c6e37d" };
 const TABLE_P = { K: "#241a10", w: "#7a5a36", W: "#a0744a", L: "#c0955f", d: "#553d22", G: "#e6dfcd", g: "#b3a992", e: "#6f6656" };
 const BED_P = { K: "#241a10", w: "#cfc5b2", W: "#f2ece0", L: "#c0955f", d: "#33414f", B: "#6b7f96", b: "#4a5b70" };
 const LAMP_BROKEN_P = { K: "#211a12", G: "#8b8477", g: "#6d675b", d: "#4a463c", k: "#2a2b26", e: "#6a6a5e", Y: "#ffe2a0", W: "#fff6d8", L: "#fff6d8" };
@@ -65,7 +75,7 @@ const GATE_P = { K: "#171411", g: "#5f5a51", G: "#7d7768", l: "#9b9486" };
 const DOOR_P = { K: "#151009", d: "#3a2c1c", w: "#6b4a2c", W: "#8a6238", Y: "#d9b25c" };
 const ARCH_P = { K: "#1a1510", S: "#8d8474", s: "#736b5d", d: "#4b453b", k: "#141210" };
 const STAIRS_P = { K: "#1a1510", S: "#a49a88", s: "#847b6b", d: "#544e43" };
-const CLOCK_P = { K: "#141110", k: "#232019", G: "#b7b1a1", g: "#9a9384", h: "#7e786b", J: "#5a554b", D: "#3a3a34", d: "#2b2a25", Y: "#f3d79a", W: "#fff3d0", w: "#fff3d0", Ww: "#fff3d0" };
+const CLOCK_P = {"K":"#12100e","k":"#1d1a16","S":"#8e8679","s":"#6f685d","h":"#534e46","J":"#38342f","r":"#7c472d","b":"#463524","B":"#6e5134","c":"#9e7342","g":"#d99e4e","Y":"#f6d386","v":"#4b7c6d","V":"#6da491","e":"#141816","E":"#202622","f":"#2f3833","a":"#9e7a42","A":"#e6be72"};
 const SHELL_P = { K: "#1a1410", R: "#7a3b2c", r: "#5c2a20", T: "#8a4632", t: "#6d3627", L: "#a35a3f", d: "#3a2419", w: "#5b3a22", W: "#7c5230", p: "#8f8066", P: "#a3947a", q: "#736553", g: "#263a46", G: "#3d5c6e", n: "#7fa3b5", l: "#c8dbe2", Y: "#f2cf8a", X: "#fff2cf", S: "#8f8776", s: "#6d6658" };
 const CARRIAGE_P = { K: "#141110", B: "#5b6672", b: "#464f59", L: "#8d9aa4", d: "#2e343b", g: "#26343d", G: "#4f7486", x: "#a9b4bb" };
 const SHELTER_P = { K: "#141110", R: "#7a3b2c", L: "#a35a3f", d: "#3a2419", D: "#241810", g: "#263a46", G: "#3d5c6e", n: "#7fa3b5", w: "#6a4a2d", W: "#8a6238" };
@@ -597,119 +607,221 @@ export const GATE_SPRITE = sprite(GATE_P, [
 
 // ------------------------------------------------------------- characters --
 
-/** Facing the camera: hood, teal coat, step-down shadow at the feet. */
+/** Crisp Kenmi-style chibi protagonist (16x16): clean 1px outline, 2px dark eyes, crimson scarf, teal cloak. */
 export const PLAYER_DOWN = sprite(PLAYER_P, [
-  "................",
-  ".....KKKKKK.....",
-  "....KHHHHHHK....",
-  "...KHHhhhhHHK...",
-  "...KHhhhhhhHK...",
-  "...KHSSSSSSHK...",
-  "...KHSESSESHK...",
-  "...KSSSSSSSSK...",
-  "....KSSSSSSK....",
-  ".....KKSSKK.....",
-  "....KKCCCCKK....",
-  "...KCCCCCCCCK...",
-  "...KCcCCBBcCK...",
-  "...KCCCCCCCBK...",
-  "....KPPPPPPK....",
-  "...KDDK..KDDK..."
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhhhhhhhhhK..",
+  "..KhhHHhhHHhhK..",
+  "..KHSSSSSSSSHK..",
+  "..KHSESSSSESHK..",
+  "..KHSESSSSESHK..",
+  "...KsSSSSSSsK...",
+  "...KKFFFFFFKK...",
+  "..KBKfFFFFfKBK..",
+  "..KBCKCCCCKCBK..",
+  "..KSCCCCCCCCSK..",
+  "...KCcCCCCcCK...",
+  "....KPPKKPPK....",
+  "....KDDKKDDK....",
+  "....KKKKKKKK...."
 ]);
 
-/** Facing away: the back of the hood and the coat's shoulder seams. */
+export const PLAYER_DOWN_STEP = sprite(PLAYER_P, [
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhhhhhhhhhK..",
+  "..KhhHHhhHHhhK..",
+  "..KHSSSSSSSSHK..",
+  "..KHSESSSSESHK..",
+  "..KHSESSSSESHK..",
+  "...KsSSSSSSsK...",
+  "...KKFFFFFFKK...",
+  "..KBKfFFFFfKBK..",
+  ".KSBCKCCCCKCBK..",
+  "..KCCCCCCCCCSK..",
+  "...KCcCCCCcCK...",
+  "...KPPK..KPPK...",
+  "...KDDK..KDDK...",
+  "...KKKK..KKKK..."
+]);
+
 export const PLAYER_UP = sprite(PLAYER_P, [
-  "................",
-  ".....KKKKKK.....",
-  "....KHHHHHHK....",
-  "...KHHhhhhHHK...",
-  "...KHhhhhhhHK...",
-  "...KHhhhhhhHK...",
-  "...KHHhhhhHHK...",
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhhhhhhhhhK..",
+  "..KhhhhhhhhhhK..",
+  "..KHHhhhhhhHHK..",
+  "..KHHHHHHHHHHK..",
+  "..KHHHHHHHHHHK..",
   "...KHHHHHHHHK...",
-  "....KHHHHHHK....",
-  ".....KKHHKK.....",
-  "....KKCCCCKK....",
+  "...KKFFFFFFKK...",
+  "..KBKfFFFFfKBK..",
+  "..KBCKCCCCKCBK..",
+  "..KCCCCCCCCCCK..",
+  "...KCcCCCCcCK...",
+  "....KPPKKPPK....",
+  "....KDDKKDDK....",
+  "....KKKKKKKK...."
+]);
+
+export const PLAYER_UP_STEP = sprite(PLAYER_P, [
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhhhhhhhhhK..",
+  "..KhhhhhhhhhhK..",
+  "..KHHhhhhhhHHK..",
+  "..KHHHHHHHHHHK..",
+  "..KHHHHHHHHHHK..",
+  "...KHHHHHHHHK...",
+  "...KKFFFFFFKK...",
+  "..KBKfFFFFfKBK..",
+  "..KBCKCCCCKCBK..",
+  "..KCCCCCCCCCCK..",
+  "...KCcCCCCcCK...",
+  "...KPPK..KPPK...",
+  "...KDDK..KDDK...",
+  "...KKKK..KKKK..."
+]);
+
+export const PLAYER_LEFT = sprite(PLAYER_P, [
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhhhhhhhhhK..",
+  "..KhhHHHHhhhhK..",
+  "..KSSSSSSHHHHK..",
+  "..KSESSSSHHHHK..",
+  "..KSESSSSHHHHK..",
+  "...KsSSSSHHHK...",
+  "...KKFFFFFfKK...",
+  "...KBCFFFFfCK...",
+  "...KBCSSCCCCK...",
   "...KCCCCCCCCK...",
   "...KCcCCCCcCK...",
-  "...KCCCCCBCCK...",
-  "....KPPPPPPK....",
-  "...KDDK..KDDK..."
+  "....KPPKKPPK....",
+  "....KDDKKDDK....",
+  "....KKKKKKKK...."
 ]);
 
-/** A true profile facing left; the face and nose sit on the left edge. */
-export const PLAYER_LEFT = sprite(PLAYER_P, [
-  "................",
-  "....KKKKKK......",
-  "...KHHHHHHK.....",
-  "..KHHhhhhHHK....",
-  "..KHhhhhhhHK....",
-  "..KHSSSSSHHK....",
-  "..KSESSSSHHK....",
-  "..KSSSSSSSHK....",
-  "...KSSSSSK......",
-  "....KKKKKK......",
-  "...KCCCCCCK.....",
+export const PLAYER_LEFT_STEP = sprite(PLAYER_P, [
+  "...KKKKKKKK.....",
+  "..KhhllllhhK....",
+  ".KhhhhhhhhhhK...",
+  ".KhhHHHHhhhhK...",
+  ".KSSSSSSHHHHK...",
+  ".KSESSSSHHHHK...",
+  ".KSESSSSHHHHK...",
+  "..KsSSSSHHHK....",
+  "..KKFFFFFfKK....",
+  "..KBCFFFFfCK....",
+  "..KBCSSCCCCK....",
   "..KCCCCCCCCK....",
   "..KCcCCCCcCK....",
-  "...KCCCBCCK.....",
-  "...KPPPPPK......",
-  "..KDDK.KDDK....."
+  "..KPPK..KPPK....",
+  "..KDDK..KDDK....",
+  "..KKKK..KKKK...."
 ]);
 
-/** The same profile with a step: the trailing leg is lower and further back. */
-export const PLAYER_LEFT_STEP = sprite(PLAYER_P, [
-  "................",
-  "...KKKKKK.......",
-  "..KHHHHHHK......",
-  ".KHHhhhhHHK.....",
-  ".KHhhhhhhHK.....",
-  ".KHSSSSSHHK.....",
-  ".KSESSSSHHK.....",
-  ".KSSSSSSSHK.....",
-  "..KSSSSSK.......",
-  "...KKKKKK.......",
-  "..KCCCCCCK......",
-  ".KCCCCCCCCK.....",
-  ".KCcCCCCcCK.....",
-  "..KCCCBCCK......",
-  "..KPPPPPK.......",
-  ".KDDK..KDDK....."
+/** Crisp Kenmi-style chibi companion (16x16): flowing long hair, warm shawl & rose cloak. */
+export const COMPANION_DOWN = sprite(COMPANION_P, [
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhllllllhhK..",
+  "..KhhHHhhHHhhK..",
+  "..KHSSSSSSSSHK..",
+  "..KHSESSSSESHK..",
+  "..KHSESSSSESHK..",
+  "..KHsSSSSSSsHK..",
+  "..KHFFFFFFFFHK..",
+  ".KhhBFfFFfFBhhK.",
+  ".KHHBCCCCCCBHHK.",
+  ".KHKSCCCCCCSKHK.",
+  "..KHKCcCCcCKHK..",
+  "....KPPKKPPK....",
+  "....KDDKKDDK....",
+  "....KKKKKKKK...."
 ]);
 
-/** One frame of walking towards the camera; the legs swap position. */
-export const PLAYER_DOWN_STEP = sprite(PLAYER_P, [
-  "................",
-  ".....KKKKKK.....",
-  "....KHHHHHHK....",
-  "...KHHhhhhHHK...",
-  "...KHhhhhhhHK...",
-  "...KHSSSSSSHK...",
-  "...KHSESSESHK...",
-  "...KSSSSSSSSK...",
-  "....KSSSSSSK....",
-  ".....KKSSKK.....",
-  "....KKCCCCKK....",
-  "...KCCCCCCCCK...",
-  "...KCcCCBBcCK...",
-  "...KCCCCCCCBK...",
-  "....KPPPPPPK....",
-  "...KDDK...KDDK.."
+export const COMPANION_UP = sprite(COMPANION_P, [
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhllllllhhK..",
+  "..KhhhhhhhhhhK..",
+  "..KhhhhhhhhhhK..",
+  "..KHHhhhhhhHHK..",
+  "..KHHhhhhhhHHK..",
+  "..KHHHHHHHHHHK..",
+  "..KHFFFFFFFFHK..",
+  ".KhhBFFFFFFBhhK.",
+  ".KHHBCCCCCCBHHK.",
+  ".KHHCCCCCCCCCHK.",
+  "..KHKCcCCcCKHK..",
+  "....KPPKKPPK....",
+  "....KDDKKDDK....",
+  "....KKKKKKKK...."
 ]);
 
+export const COMPANION_LEFT = sprite(COMPANION_P, [
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhllllllhhK..",
+  "..KhhHHHHhhhhK..",
+  "..KSSSSSShhhhK..",
+  "..KSESSSShhhhK..",
+  "..KSESSSShhhhK..",
+  "...KsSSSShhhhK..",
+  "...KKFFFFhhhhK..",
+  "...KBCFFFhhhhK..",
+  "...KBCSSChhhhK..",
+  "...KCCCCChhhK...",
+  "...KCcCCChhK....",
+  "....KPPKKPPK....",
+  "....KDDKKDDK....",
+  "....KKKKKKKK...."
+]);
 
-/** The companion shares the player's poses and only swaps the palette. */
-export const COMPANION_DOWN = { ...PLAYER_DOWN, colors: COMPANION_P };
-export const COMPANION_UP = { ...PLAYER_UP, colors: COMPANION_P };
-export const COMPANION_LEFT = { ...PLAYER_LEFT, colors: COMPANION_P };
+export const COMPANION_DOWN_STEP = sprite(COMPANION_P, [
+  "....KKKKKKKK....",
+  "...KhhllllhhK...",
+  "..KhhllllllhhK..",
+  "..KhhHHhhHHhhK..",
+  "..KHSSSSSSSSHK..",
+  "..KHSESSSSESHK..",
+  "..KHSESSSSESHK..",
+  "..KHsSSSSSSsHK..",
+  "..KHFFFFFFFFHK..",
+  ".KhhBFfFFfFBhhK.",
+  ".KHHBCCCCCCBHHK.",
+  ".KHKSCCCCCCSKHK.",
+  "..KHKCcCCcCKHK..",
+  "...KPPK..KPPK...",
+  "...KDDK..KDDK...",
+  "...KKKK..KKKK..."
+]);
 
-/**
- * A profile drawn once and mirrored is the only way both directions stay exact:
- * hand-drawing a second profile is what let the old pair look reversed.
- */
+export const COMPANION_LEFT_STEP = sprite(COMPANION_P, [
+  "...KKKKKKKK.....",
+  "..KhhllllhhK....",
+  ".KhhllllllhhK...",
+  ".KhhHHHHhhhhK...",
+  ".KSSSSSShhhhK...",
+  ".KSESSSShhhhK...",
+  ".KSESSSShhhhK...",
+  "..KsSSSShhhhK...",
+  "..KKFFFFhhhhK...",
+  "..KBCFFFhhhhK...",
+  "..KBCSSChhhhK...",
+  "..KCCCCChhhK....",
+  "..KCcCCChhK.....",
+  "..KPPK..KPPK....",
+  "..KDDK..KDDK....",
+  "..KKKK..KKKK...."
+]);
+
 export const PLAYER_RIGHT = mirror(PLAYER_LEFT);
 export const PLAYER_RIGHT_STEP = mirror(PLAYER_LEFT_STEP);
 export const COMPANION_RIGHT = mirror(COMPANION_LEFT);
+export const COMPANION_RIGHT_STEP = mirror(COMPANION_LEFT_STEP);
 
 // ------------------------------------------------------------------ props --
 
@@ -874,6 +986,114 @@ export const SHELF_SPRITE = sprite(SHELF_P, [
 ]);
 
 
+/** Warm timber picket fence crafted with 巧物 (16x16). */
+export const FENCE_SPRITE = sprite(FENCE_P, [
+  "................",
+  "................",
+  "..KK...KK...KK..",
+  ".KllK.KllK.KllK.",
+  ".KWWK.KWWK.KWWK.",
+  "KKKKKKKKKKKKKKKK",
+  "KWWWWWWWWWWWWWWK",
+  "KwwwwwwwwwwwwwwK",
+  ".KWWK.KWWK.KWWK.",
+  ".KwwK.KwwK.KwwK.",
+  "KKKKKKKKKKKKKKKK",
+  "KwwwwwwwwwwwwwwK",
+  "KddddddddddddddK",
+  ".KddK.KddK.KddK.",
+  ".KKKK.KKKK.KKKK.",
+  "................"
+]);
+
+/** Crafted warm street lantern on a stone base (16x16). */
+export const LANTERN_POST_ITEM_SPRITE = sprite(LANTERN_POST_ITEM_P, [
+  ".....KKKKKK.....",
+  "....KWWWWWWK....",
+  "....KYYLLYYK....",
+  "....KYLLLLYK....",
+  "....KYYLLYYK....",
+  ".....KKKKKK.....",
+  "......KWWK......",
+  "......KwwK......",
+  "......KwwK......",
+  "......KddK......",
+  ".....KKddKK.....",
+  "....KSSSSSSK....",
+  "....KssssssK....",
+  "...KSSSSSSSSK...",
+  "...KKKKKKKKKK...",
+  "................"
+]);
+
+/** Wooden flower box with vibrant wildflowers (16x16). */
+export const FLOWER_BOX_SPRITE = sprite(FLOWER_BOX_P, [
+  "................",
+  "....KK....KK....",
+  "...KrrK..KyyK...",
+  "..KgGGgKKgGGgK..",
+  "..KGGbbGGrrGGK..",
+  "..KggGGggGGggK..",
+  ".KKKKKKKKKKKKKK.",
+  ".KWWWWWWWWWWWWK.",
+  ".KwwwwwwwwwwwwK.",
+  ".KWWwWWWWWWwWWK.",
+  ".KwwwwwwwwwwwwK.",
+  ".KddddddddddddK.",
+  "..KddK....KddK..",
+  "..KKKK....KKKK..",
+  "................",
+  "................"
+]);
+
+/** Wildflower cluster sprouted on restored grass by 「茂木」 (16x16). */
+export const LUSH_FLOWER_SPRITE = sprite(FLOWER_BOX_P, [
+  "................",
+  "................",
+  "....KK..........",
+  "...KyyK....KK...",
+  "....KgK...KrrK..",
+  "...KgGK....KgK..",
+  "....Kg....KgGK..",
+  ".........KbbK...",
+  "..KK......Kg....",
+  ".KrrK........... ",
+  "..KgK...KK......",
+  ".KgGK..KyyK.....",
+  "........KgK.....",
+  ".......KgGK.....",
+  "................",
+  "................"
+].map(r => r.slice(0, 16)));
+
+/** Cute-Fantasy-style lush green tree grown by 「茂木」 (16x24). */
+export const LUSH_TREE_SPRITE = sprite(LUSH_TREE_P, [
+  "....KKKKKKKK....",
+  "..KKGGllllGGKK..",
+  ".KGlllyyylllGGK.",
+  ".KGllllyyllllGK.",
+  "KGllllGGGGllllGK",
+  "KGlllGGGGGGlllGK",
+  "KgGGGGGGGGGGGGgK",
+  "KgGGllGGGGllGGgK",
+  "KgGGGGGggGGGGGgK",
+  "KdgGGGGggGGGGgdK",
+  "KddggggggggggddK",
+  ".KdddggggggdddK.",
+  ".KKddddddddddKK.",
+  "..KKKddddddKKK..",
+  ".....KKttKK.....",
+  ".....KtTTtK.....",
+  ".....KtTTtK.....",
+  ".....KtTTtK.....",
+  ".....KttttK.....",
+  "....KKtTTtKK....",
+  "....KttttttK....",
+  "....KKKKKKKK....",
+  "................",
+  "................"
+]);
+
 export const ITEM_SPRITES: Record<string, Sprite> = {
   table: TABLE_SPRITE,
   crafted_table: TABLE_SPRITE,
@@ -883,7 +1103,10 @@ export const ITEM_SPRITES: Record<string, Sprite> = {
   crate: CRATE_SPRITE,
   plank: PLANK_SPRITE,
   stone: STONE_SPRITE,
-  shelf: SHELF_SPRITE
+  shelf: SHELF_SPRITE,
+  fence: FENCE_SPRITE,
+  lantern_post: LANTERN_POST_ITEM_SPRITE,
+  flower_box: FLOWER_BOX_SPRITE
 };
 
 export const TILE_SPRITES = {
@@ -917,88 +1140,88 @@ export const DECOR_SPRITES = {
 
 // ------------------------------------------------- multi-tile landmarks --
 
-/** The great clock: stone courses, a pale dial and hands stopped at twelve. */
+/** The Central Great Bell: a weathered bronze bell hanging from a stone-iron gantry beside a giant dark LED display screen. */
 export const CLOCK_TOWER_SPRITE = sprite(CLOCK_P, [
-  "................................................................",
-  "................................................................",
-  "................................................................",
-  "................................................................",
-  "..GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG..",
-  "..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..",
-  "..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..",
-  "..JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ..",
-  "......K.GGGGGGGGG.gggggggJJJJJJJJJJJJJggggggggg.GGGGGGGGGK......",
-  "......K.GgggggggJ.ghhhhJJJJJJJJhJJJJJJJJhhhhhhJ.GgggggggJK......",
-  "......K.GgggggggJ.ghhhJJJJJhhhhdhhhhJJJJJhhhhhJ.GgggggggJK......",
-  "......K.GgggggggJ.ghhJJJJhhddddYddddhhJJJJhhhhJ.GgggggggJK......",
-  "......K.JJJJJJJJJ.JJJJJJhdYdddddddddYdhJJJJJJJJ.JJJJJJJJJK......",
-  "......K............JJJJhdddddddYdddddddhJJJJ.............K......",
-  "......K.GGGGGGGGG.GJJJhdddddddddddddddddhJJJggg.gggggggggK......",
-  "......K.GgggggggJ.JJJhdddddddddYWddddddddhJJJhJ.ghhhhhhhJK......",
-  "......K.GgggggggJ.JJJhYddddddddYWdddddddYhJJJhJ.ghhhhhhhJK......",
-  "......K.GgggggggJ.JJhddddddddddYWdddddddddhJJhJ.ghhhhhhhJK......",
-  "......K.JJJJJJJJJJJJhddddddddddYWdddddddddhJJJJ.JJJJJJJJJK......",
-  "......K..........JJJhddddddddddYWdddddddddhJJJ...........K......",
-  "......K.GGGGGGGGGJJJhdddddddddDYWdddddddddhJJJG.GGGGGGGGGK......",
-  "......K.GgggggggJJJhdYdYdddddDYYYDdddddYdYdhJJJ.GgggggggJK......",
-  "......K.GgggggggJJJJhdddddddddYYYdddddddddhJJJJ.GgggggggJK......",
-  "......K.GgggggggJJJJhddddddddddDddddddddddhJJJJ.GgggggggJK......",
-  "......K.JJJJJJJJJJJJhdddddddddddddddddddddhJJJJ.JJJJJJJJJK......",
-  "......K...........JJhdddddddddddddddddddddhJJ............K......",
-  "......K.ggggggggg.JJJhYdddddddddddddddddYhJJJGG.gggggggggK......",
-  "......K.ghhhhhhhJ.JJJhdddddddddddddddddddhJJJgJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.gJJJhdddddddddddddddddhJJJggJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.gJJJJhdddddddYdddddddhJJJJggJ.ghhhhhhhJK......",
-  "......K.JJJJJJJJJ.JJJJJJhdYdddddddddYdhJJJJJJJJ.JJJJJJJJJK......",
-  "......K..............JJJJhhddddYddddhhJJJJ...............K......",
-  "......K.GGGGGGGGG.ggggJJJJJhhhhdhhhhJJJJJGGGGGG.GGGGGGGGGK......",
-  "......K.GgggggggJ.ghhhhJJJJJJJJhJJJJJJJJggggggJ.GgggggggJK......",
-  "....GGGGGGGGGGGGGGGGGGGGGJJJJJJJJJJJJJGGGGGGGGGGGGGGGGGGGGGG....",
-  "....hhhhhhhhhhhhhhhhhhhhhhhhJJJJJJJhhhhhhhhhhhhhhhhhhhhhhhhh....",
-  "....JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ....",
-  "......K..................................................K......",
-  "......K.ggggggggg.ggggggggg.ggggggggg.ggggggggg.gggggggggK......",
-  "......K.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJK......",
-  "......K.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJK......",
-  "......K..................................................K......",
-  "......K.ggggggggg.GGGGGGGGG.ggggggggg.ggggggggg.gggggggggK......",
-  "......K.ghhhhhhhJ.GgggggggJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.GgggggggJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.GgggggggJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJK......",
-  "......K.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJK......",
-  "......K..................................................K......",
-  "......K.ggggggggg.ggggggggg.ggggggggg.ggggggggg.GGGGGGGGGK......",
-  "......K.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.GgggggggJK......",
-  "......K.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.GgggggggJK......",
-  "......K.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.ghhhhhhhJ.GgggggggJK......",
-  "......K.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJK......",
-  "......K..................................................K......",
-  "......K.GGGGGGGGG.gggggghhhhhhhhhhhhhhhhggggggg.GGGGGGGGGK......",
-  "......K.GgggggggJ.ghhhhhKhJ.ghhhhhhhJ.gKhhhhhhJ.GgggggggJK......",
-  "......K.GgggggggJ.ghhhhhKhkkkkkkkkkkkkgKhhhhhhJ.GgggggggJK......",
-  "......K.GgggggggJ.ghhhhhKhkkkkkkkkkkkkgKhhhhhhJ.GgggggggJK......",
-  "......K.JJJJJJJJJ.JJJJJJKJdkkkkkkkkkkkJKJJJJJJJ.JJJJJJJJJK......",
-  "......K.................K.dkkkkkkkkkkk.K.................K......",
-  "......K.ggggggggg.GGGGGGKGdkkkkkkkkkkkgKggggggg.gggggggggK......",
-  "......K.ghhhhhhhJ.GgggggKgdkkkkkkkkkkkgKhhhhhhJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.GgggggKgdkkkkkkkkkkkgKhhhhhhJ.ghhhhhhhJK......",
-  "......K.ghhhhhhhJ.GgggggKgdkkkkkkkkkkkgKhhhhhhJ.ghhhhhhhJK......",
-  "......K.JJJJJJJJJ.JJJJJJKJdkkkkkkkkkkkJKJJJJJJJ.JJJJJJJJJK......",
-  "......K.................K.dkkkkkkkkkkk.K.................K......",
-  "......K.ggggggggg.GGGGGGKGdkkkkkkkkkkkGKGGGGGGG.GGGGGGGGGK......",
-  "......K.ghhhhhhhJ.GgggggKgdkkkkkkkkkkkGKggggggJ.GgggggggJK......",
-  "......K.ghhhhhhhJ.GgggggKgdkkkkkkkkkkkGKggggggJ.GgggggggJK......",
-  "......K.ghhhhhhhJ.GgggggKgdkkkkkkkkkkkGKggggggJ.GgggggggJK......",
-  "......K.JJJJJJJJJ.JJJJJJKJdkkkkkkkkkkkJKJJJJJJJ.JJJJJJJJJK......",
-  "......K.................K.dkkkkkkkkkkk.K.................K......",
-  "......K.ggggggggg.ggggggKgdkkkkkkkkkkkgKggggggg.GGGGGGGGGK......",
-  "......K.ghhhhhhhJ.ghhhhhKhdkkkkkkkkkkkgKhhhhhhJ.GgggggggJK......",
-  "......K.ghhhhhhhJ.ghhhhhKhkkkkkkkkkkkkgKhhhhhhJ.GgggggggJK......",
-  "......K.ghhhhhhhJ.ghhhhhKKkkkkkkkkkkkkKKhhhhhhJ.GgggggggJK......",
-  "......K.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJ.JJJJJJJJJK......",
-  "......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......"
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "...KKKKKKKKKKK..........................KKKKKKKKKKK.............................................",
+  "...KSSSSSSSSSK..........................KSSSSSSSSSK.............................................",
+  "...KsssssssssK..........................KsssssssssK.............................................",
+  "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.............................................",
+  "....KSSssshKSSSSKSSSSKSSSSKSSSSKSSSSKSSSSKKSssshJK..............................................",
+  "....KSSssshKssssKssssKssssKssssKssssKssssKKSssshJK..............................................",
+  "....KhhhhhhKJJSJKJJSJKJJSKKKKKJKJJSJKJJSJKKhhhhhJK..............................................",
+  "....KSSssshKJJrJKJJrJKJJKhhhccKKJJrJKJJrJKKSssshJK..............................................",
+  "....KcSssshKkkkkKkkkkKkKhhKkkccKkkkkKkkkkKKSssshJK..............................................",
+  "....KSSssshKKKKKKKKKKKKhhKKKKKccKKKKKKKKKKKSssshJK..............................................",
+  "....KSSssshJK.........KhhKhhhKccK........KSSssshJK..............................................",
+  "....KSSssshJK.........KhhKhShKccK........KSSssshJK..............................................",
+  "....KcSssshJK..........hhKhhcKcc.........KcSssshJK..............................................",
+  "....KhhhhhhJK..........KhKhhhKcK.........KhhhhhhJK..............................................",
+  "....KSSssshJK...........KKhhhKK..........KSSssshJK..............................................",
+  "....KSSssshJK..........KKKKKKKKK.........KSSssshJK..............................................",
+  "....KcSssshJK.........KkbbBBccgYK........KcSssshJK......KKKK......................KKKK..........",
+  "....KSSssshJK........KkbbbBBccggYK.......KSSssshJK......KssK......................KssK..........",
+  "....KSSssshJK.......KkkbbbBBBccggYK......KSSssshJK......KssK......................KssK..........",
+  "....KSSssshJK......KkkbbbbBBBccggYYK.....KSSssshJKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+  "....KchhhhhJK......KKKKKKcccccYYYYYK.....KchhhhhJKSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSkK..",
+  "....KSSssshJK......KkkkkkkkkkkkkgggK.....KSSssshJKSssKsssssKsssssKsssssKsssssKsssssKsssssKsskK..",
+  "....KSSssshJK......KkkbbbBBBBccggYYK.....KSSssshJKSJKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKJkK..",
+  "....KSSssshJK......KkkbbbBBBBccggYYK.....KSSssshJKSJKeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KcSssshJK......KkkvbbBBBBccgggYK.....KcSssshJKSJKefefeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KSSssshJK.....KkkkVbbBBBBccgggYYK....KSSssshJKSJKeefefeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KSSssshJK.....KkkkVbbBBBBccgggYYK....KSSssshJKSJKeEefefeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KhhhhhhJK.....KkkbVvbBBBBccgggYYK....KhhhhhhJKSJKeeeefefeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KcSssshJK.....KkkbVbbBBBBcccggYYK....KcSssshJKSJKeEeEefeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KSSssshJK.....KkkbbbbBBBBcccggYYK....KSSssshJKSJKeeeeeefeeefefefefeeefefefefeeeeeeeeeeKJkK..",
+  "....KSSssshJK.....KkkbbbbBBBBcccggYYK....KSSssshJKSJKeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KSSssshJK....KkkkbbbbBBvBcccggYYYK...KSSssshJKSJKeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KcSssshJK....KkkkbbbbBvVBcccgggYYK...KcSssshJKSJKeEeEeEeEaaaEeEeEeEeEeEeEeEaaaEeEeEeEeKJkK..",
+  "....KSSssshJK....KkkkbbbbBBVBcccgggYYK...KSSssshJKSJKeeeeeeeeaeeeeeeeeeeeeeeeeeeeaeeeeeeeeKJkK..",
+  "....KhhhhhhJK....KkkkbbbbBvVBcccgggYYK...KhhhhhhJKSJKeEeEeEeEaEeEeEeEeEaEeEeEeEeEaEeEeEeEeKJkK..",
+  "....KSSssshJK...KkkkbbbbbBBVBcccgggYYYK..KSSssshJKSJKeeeeeeeeaeeeeeeeeaAaeeeeeeeeaeeeeeeeeKJkK..",
+  "....KcSssshJK...KkkkbbbbbBBBBcccgggYYYK..KcSssshJKSJKeEeEeEeEAEeEeEaaaAYAaaaEeEeEAEeEeEeEeKJkK..",
+  "....KSSssshJK...KKKKKKKKccccccYYYYYYYYK..KSSssshJKSJKeeeeeeeeaeeeeeeeeaAaeeeeeeeeaeeeeeeeeKJkK..",
+  "....KSSssshJK...KkkkkkkkkkkkkkkkkgggggK..KSSssshJKSJKeEeEeEeEaEeEeEeEeEaEeEeEeEeEaEeEeEeEeKJkK..",
+  "....KSSssshJK..KkkkkbbbbbBBBBccccgggYYYK.KSSssshJKSJKeeeeeeeeaeeeeeeeeeeeeeeeeeeeaeeeeeeeeKJkK..",
+  "....KcSssshJK..KkkkbbbbbbBBBBccccgggYYYK.KcSssshJKSJKeEeEeEeEaaaEeEeEeEeEeEeEeEaaaEeEeEeEeKJkK..",
+  "....KhhhhhhJK..KkkkbbbbvBBBBBccccgggYYYK.KhhhhhhJKSJKeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KSSssshJK.KkkkkbvvVVVBBBBccccggggYYYKKSSssshJKSJKeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KSSssshJK.KkkkkbbVVVVvBBBccccggggYYYKKSSssshJKSJKeeeeeeeeeefefefefeeefefefefeeeeeeeeeeKJkK..",
+  "....KcSssshJK.KBBBBBBBBBgggggggYYYYYYYYYKKcSssshJKSJKeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KSSssshJKKbbbbbbbbcccccccccccggggggggKSSssshJKSJKeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KSSssshJKKkkkkkkkkkkkkkkkkkkkkkkkkkkkKSSssshJKSJKeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KSSssshJKKkkkkkkkkkkkkkkkkkkkkkkkkkkkKSSssshJKSJKeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KchhhhhJKKccccccccckkkJJJkkkYYYYYYYYYKKhhhhhJKSJKeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeEeKJkK..",
+  "....KSSssshJKKkkkkkkkkkcggJbJgggkkkkkkkkkKSSssshJKSJKeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeKJkK..",
+  "....KSSssshJK.KkkkkkkkkkkkJJckkkkkkkkkkkKKSSssshJKSJKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKJkK..",
+  "....KSSssshJK..KbbbbbbkkkkJJJkcccccccccK.KSSssshJKSJJrJJJJJrJJJJJrJJJJJrJJJJJrJJJJJrJJJJJrJJkK..",
+  "....KcSssshJK....KbbbbkkkkJKJkcccccccK...KcSssshJKkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkK..",
+  "....KSSssshJK........KKKKKbcgKKKKK.......KSSssshJKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+  "....KSSssshJK............bbcgg...........KSSssshJKJJrJJJJJrJJJJJrJJJJJrJJJJJrJJJJJrJJJJJrJJJK...",
+  "....KhhhhhhJK...........KbbcggK..........KhhhhhhJKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...",
+  "....KcSssshJK............bbccc...........KcSssshJK..........KShhJK...............KShhJK.........",
+  "....KSSssshJK............KbccK...........KSSssshJK..........KShhJK...............KShhJK.........",
+  "....KSSssshJK..............K.............KSSssshJK..........KShhJK...............KShhJK.........",
+  "....KSSssshJK..............K.............KSSssshJK..........KShhJK...............KShhJK.........",
+  "....KcSssshJK............................KcSssshJK..........KShhJK...............KShhJK.........",
+  "....KSSssshJK............................KSSssshJK..........KShhJK...............KShhJK.........",
+  "....KhhhhhhJK............................KhhhhhhJK..........KShhJK...............KShhJK.........",
+  "....KSSssshJK............................KSSssshJK..........KShhJK...............KShhJK.........",
+  "....KSSssshJK............................KSSssshJK..........KShhJK...............KShhJK.........",
+  "....KSSssshJK............................KSSssshJK..........KShhJK...............KShhJK.........",
+  "..KKKKKKKKKKKKK........................KKKKKKKKKKKKK........KShhJK...............KShhJK.........",
+  "..KSSSSSSSSSSSK........................KSSSSSSSSSSSK.......KKKKKKKK.............KKKKKKKK........",
+  "..KsssssssssssK........................KsssssssssssK.......KSSSSSSK.............KSSSSSSK........",
+  "..KhhhhhhhhhhhK........................KhhhhhhhhhhhK.......KssssssK.............KssssssK........",
+  "..KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK....",
+  "..KSSSSSSSJSSSSSSSSSJSSSSSSSSSJSSSSSSSSSJSSSSSSSSSJSSSSSSSSSJSSSSSSSSSJSSSSSSSSSJSSSSSSSSSSK....",
+  "..KsssssssJsssssssssJsssssssssJsssssssssJsssssssssJsssssssssJsssssssssJsssssssssJssssssssssK....",
+  "..KJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJK....",
+  "..KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK....",
+  "................................................................................................"
 ]);
 
 /** A derailed carriage: riveted body, a row of windows, three wheels left. */
@@ -1621,6 +1844,227 @@ export const STAIRS_DOOR_SPRITE = sprite(STAIRS_P, [
 ]);
 
 
+const RESIDENT_TEA_P = { K: "#14100d", H: "#a8a095", h: "#d8d0c4", S: "#f5d4b0", s: "#d4a47c", E: "#1a1410", C: "#7d4f32", c: "#54331f", A: "#e6dbc4", P: "#2b2722", Y: "#ffe299" };
+const RESIDENT_WATCH_P = { K: "#121114", H: "#525866", h: "#858e9e", S: "#f2d0ac", s: "#cfa078", E: "#18181f", G: "#d9b466", C: "#3a4d5c", c: "#25333d", P: "#23262c" };
+const RESIDENT_LAMP_P = { K: "#14100e", H: "#5c3b28", h: "#8f5f42", S: "#f8d8b4", s: "#d6a67e", E: "#1a1210", C: "#446e5a", c: "#2a4739", Y: "#ffe299", W: "#fff7dc", P: "#282b2e" };
+const RESIDENT_BUSKER_P = { K: "#141016", H: "#362a3d", h: "#634f70", S: "#f5d4b0", s: "#d4a47c", E: "#1a131f", C: "#8c4654", c: "#5c2b35", W: "#c4945a", w: "#8a6234", P: "#26232b" };
+
+export const RESIDENT_SPRITES = {
+  teahouse_keeper: sprite(RESIDENT_TEA_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHhhhhhhhhHK..",
+    "..KHHHHHHHHHHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KCCCCCCCCK...",
+    "..KCAAAAAAAAcK..",
+    "..KCAAYAAAAAcK..",
+    "..KCAAAAAAAAcK..",
+    "..KCCAAAAAAccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  watchmaker: sprite(RESIDENT_WATCH_P, [
+    "...KKKKKKKKKK...",
+    "..KHHHHHHHHHHK..",
+    ".KHHHHHHHHHHHHK.",
+    "..KhhKKKKKKhhK..",
+    "..KSSGSSSSGSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KCCCCCCCCK...",
+    "..KCCCCGGCCCCK..",
+    "..KCCCCGGCCCcK..",
+    "..KCCCCCCCCccK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  lamplighter: sprite(RESIDENT_LAMP_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHhhhhhhhhHK..",
+    "..KHHSSSSSSHHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KCCCCCCCCK...",
+    "..KCCCCCCCCcKYK.",
+    "..KCCCCCCCCcKWK.",
+    "..KCCCCCCCCcKYK.",
+    "..KCCCccccccKKK.",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  busker: sprite(RESIDENT_BUSKER_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHhhhhhhhhHK..",
+    "..KHHSSSSSSHHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KCCCCCCCCK...",
+    "..KCCCWWCCCCcK..",
+    "..KCCWWwWCCCcK..",
+    "..KCCWwWWCCccK..",
+    "..KCCCWWccccKK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ])
+} as const;
+
+const ZODIAC_RAT_P = { K: "#121012", M: "#a8a39b", m: "#7a756e", E: "#1c1214", C: "#4a4642", c: "#2e2c29", Y: "#e5c176", P: "#201e1c" };
+const ZODIAC_RABBIT_P = { K: "#121014", M: "#ece6dc", m: "#bfb6a8", E: "#b53c48", C: "#46525c", c: "#2b343b", Y: "#e5c176", P: "#1e2226" };
+const ZODIAC_DI_GOAT_P = { K: "#140c0e", M: "#dcd2c2", m: "#9c907f", H: "#8c6b42", E: "#e64a4a", C: "#7d262b", c: "#4d1519", Y: "#e8be74", P: "#1c1416" };
+const ZODIAC_TIAN_GOAT_P = { K: "#100c12", M: "#f4ead8", m: "#bfa882", H: "#f5cc74", E: "#ff5c5c", C: "#2d2336", c: "#191320", Y: "#ffe49e", g: "#c79a4b", P: "#14101a" };
+
+const ALLY_SCOUT_P = { K: "#121010", H: "#4a3c2e", h: "#7d654d", S: "#f5d4b0", s: "#d4a47c", E: "#1a1410", C: "#4e6b58", c: "#2f4537", F: "#d6a45c", P: "#26282a" };
+const ALLY_GUARD_P = { K: "#101014", H: "#2a2b30", h: "#4e525c", S: "#f0cca6", s: "#c7986e", E: "#141418", C: "#6e4236", c: "#452720", F: "#9ba3ab", P: "#202229" };
+const ALLY_DOC_P = { K: "#121418", H: "#2c384a", h: "#526785", S: "#f8dcc0", s: "#d6ae8a", E: "#181d26", C: "#cfd8de", c: "#8f9ca6", F: "#6496b8", P: "#242c36" };
+
+export const ALLY_SPRITES = {
+  "ally:ash_scout": sprite(ALLY_SCOUT_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHhhhhhhhhHK..",
+    "..KHHSSSSSSHHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KFFFFFFFFK...",
+    "..KCCCCCCCCCCK..",
+    "..KCCFFCCCCCCK..",
+    "..KCCCCCCCCCcK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  "ally:iron_guard": sprite(ALLY_GUARD_P, [
+    "...KKKKKKKKKK...",
+    "..KHHHHHHHHHHK..",
+    "..KHhhhhhhhhHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "..KCCCCCCCCCCK..",
+    ".KCCCCCCCCCCCCK.",
+    ".KCCCFFCCCCCCFK.",
+    ".KCCCFFCCCCCCFK.",
+    ".KCCCCCCCCCCcFK.",
+    "..KCCcccccccKKK.",
+    "..KCCCCCCCCCCK..",
+    "...KPPP..PPPK...",
+    "...KPPP..PPPK...",
+    "...KKKK..KKKK..."
+  ]),
+  "ally:quiet_doctor": sprite(ALLY_DOC_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHhhhhhhhhHK..",
+    "..KHHSSSSSSHHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KCCCCCCCCK...",
+    "..KCCCCFFCCCCK..",
+    "..KCCCCFFCCCcK..",
+    "..KCCCCCCCCccK..",
+    "..KCCCcccccccK..",
+    "..KCCCCCCCCCCK..",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ])
+} as const;
+
+export const ZODIAC_HOST_SPRITES = {
+  "rustyard:ren_rat": sprite(ZODIAC_RAT_P, [
+    "..KK........KK..",
+    ".KMMK..KK..KMMK.",
+    ".KmMMKMMMMKMMmK.",
+    "..KMMMMMMMMMMK..",
+    "..KMMEMMMMEMMK..",
+    "..KMMMMMMMMMMK..",
+    "...KmMMMMMMmK...",
+    "...KCCCCCCCCK...",
+    "..KCCCCYYCCCCK..",
+    "..KCCCCYYCCCcK..",
+    "..KCCCCCCCCccK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  "rustyard:ren_rabbit": sprite(ZODIAC_RABBIT_P, [
+    "...KK......KK...",
+    "...KMK....KMK...",
+    "...KMK....KMK...",
+    "...KMmKKKKmMK...",
+    "..KMMMMMMMMMMK..",
+    "..KMMEMMMMEMMK..",
+    "..KMMMMMMMMMMK..",
+    "...KCCCCCCCCK...",
+    "..KCCCCYYCCCCK..",
+    "..KCCCCCCCCCCK..",
+    "..KCCCCCCCCccK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  "rustyard:di_goat": sprite(ZODIAC_DI_GOAT_P, [
+    ".KKK........KKK.",
+    "KHHHK..KK..KHHHK",
+    ".KHHKMMMMMMKHHK.",
+    "..KMMMMMMMMMMK..",
+    "..KMMEMMMMEMMK..",
+    "..KmMMMMMMMMmK..",
+    "...KmmMMMMmmK...",
+    "..KCCCCCCCCCCK..",
+    ".KCCCCYYYYCCCCK.",
+    ".KCCCCYCCYCCCcK.",
+    ".KCCCCCCCCCCccK.",
+    "..KCCcccccccccK.",
+    "..KCCCCCCCCCCK..",
+    "...KPPP..PPPK...",
+    "...KPPP..PPPK...",
+    "...KKKK..KKKK..."
+  ]),
+  "rustyard:tian_goat": sprite(ZODIAC_TIAN_GOAT_P, [
+    "KKKK........KKKK",
+    "KHHHK.KYYK.KHHHK",
+    ".KHHKMMMMMMKHHK.",
+    "..KMMMMMMMMMMK..",
+    "..KMMEMMMMEMMK..",
+    "..KmMMMMMMMMmK..",
+    "...KggMMMMggK...",
+    ".KKCCCCCCCCCCKK.",
+    "KYCCCCYYYYCCCCYK",
+    "KgCCCCYggYCCCCgK",
+    ".KCCCCCCCCCCCCK.",
+    ".KCCgCCCCCCgCCK.",
+    "..KCCccccccCCK..",
+    "..KPPPCCCCPPPK..",
+    "...KPP....PPK...",
+    "...KKK....KKK..."
+  ])
+} as const;
+
 export const ANCHOR_SPRITES = {
   unlit: ANCHOR_SPRITE,
   lit: ANCHOR_LIT_SPRITE
@@ -1647,11 +2091,16 @@ export const ALL_SPRITES = [
   ...Object.values(DECOR_SPRITES),
   ...Object.values(LANDMARK_SPRITES),
   ...Object.values(ANCHOR_SPRITES),
+  ...Object.values(RESIDENT_SPRITES),
+  ...Object.values(ALLY_SPRITES),
+  ...Object.values(ZODIAC_HOST_SPRITES),
   FLOOR_SPRITE_B,
   DOOR_SPRITE,
   ARCH_DOOR_SPRITE,
   STAIRS_DOOR_SPRITE,
   WATER_SPRITE_B,
+  LUSH_FLOWER_SPRITE,
+  LUSH_TREE_SPRITE,
   PLAYER_DOWN, PLAYER_UP, PLAYER_LEFT, PLAYER_DOWN_STEP, PLAYER_LEFT_STEP,
   PLAYER_RIGHT, PLAYER_RIGHT_STEP,
   COMPANION_DOWN, COMPANION_UP, COMPANION_LEFT, COMPANION_RIGHT

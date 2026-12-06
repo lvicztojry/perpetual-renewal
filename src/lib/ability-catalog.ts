@@ -19,10 +19,13 @@ export const ABILITY_CATALOG = {
     caption: "我看到了【生生不息】的激荡"
   },
   dream: createHeardAbility("入梦", "循着回响，再见一面"),
-  origin: createHeardAbility("原物", "凭空造出一件寻常物件"),
-  shift: createHeardAbility("挪移", "让已有的东西换个位置"),
-  craft: createHeardAbility("巧物", "看懂结构之后，把东西修好"),
-  leap: createHeardAbility("跃迁", "从点亮过的锚点之间一步跨过去")
+  origin: createHeardAbility("原物", "凭空造出石块、旧木料等基础原料，也可铺过浅水与断路"),
+  shift: createHeardAbility("挪移", "隔空挪动地图上的物件，可把桥板或石块铺过水沟与断路"),
+  craft: createHeardAbility("巧物", "看懂结构后修理坏物件，或消耗原料打造路灯、篱笆与木桌"),
+  leap: createHeardAbility("跃迁", "在任意位置发动，一步跨到已点亮的传送锚点"),
+  verdant: createHeardAbility("茂木", "在灰烬与荒地上催生青草、野花与绿树，逐步复苏终焉之地"),
+  keen_ear: createHeardAbility("灵闻", "听见隐匿的回响波动与谎言破绽，看穿羊局虚实与暗门"),
+  snatch: createHeardAbility("探囊", "隔空取物，无视栅栏与距离直接取回「道」、钥匙与物件")
 } as const;
 
 export type AbilityKind = keyof typeof ABILITY_CATALOG;

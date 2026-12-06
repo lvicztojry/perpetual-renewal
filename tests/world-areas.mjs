@@ -42,8 +42,9 @@ for (const id of ROOM_IDS) {
   assert.equal(atlas.areaOf(id).kind, "room", `${id} is a room`);
 }
 const regions = Object.values(atlas.AREAS).filter(area => area.kind === "region");
-assert.equal(regions.length, 1, "one region so far");
-assert.equal(regions[0].id, REGION_ID);
+assert.ok(regions.length >= 2, "oldcity and rustyard regions registered");
+assert.ok(regions.some(r => r.id === REGION_ID));
+assert.ok(regions.some(r => r.id === "rustyard"));
 
 // 2. The region grid is rectangular and every character is a known tile. The
 // transparent frame that shows sky around the outer wall is the one exception.
@@ -100,8 +101,14 @@ for (const area of Object.values(atlas.AREAS).filter(item => item.id !== "room")
       assert.ok(near.away <= 2, `${area.id} -> ${door.to} lands near the door back (${near.away} tiles away)`);
     }
     const char = area.grid[door.y][door.x];
-    if (area.kind === "room") assert.equal(char, "D", `${area.id} door ${door.x},${door.y} sits in a wall`);
-    else assert.ok(["D", "#"].includes(char) || maps.isWalkable(maps.tileAt(area, door.x, door.y)), `${area.id} portal ${door.x},${door.y} sits on a wall or the ground`);
+    if (area.kind === "room") {
+      assert.equal(char, "D", `${area.id} door ${door.x},${door.y} sits in a wall`);
+      const onOuterWall = door.x === 0 || door.x === area.grid[0].length - 1 || door.y === 0 || door.y === area.grid.length - 1;
+      assert.ok(onOuterWall, `${area.id} door ${door.x},${door.y} sits on the outer perimeter wall`);
+      if (target.kind === "room" && door.y === 0 && near) {
+        assert.equal(near.item.y, target.grid.length - 1, `${area.id} north door enters ${door.to} from its south wall`);
+      }
+    } else assert.ok(["D", "#"].includes(char) || maps.isWalkable(maps.tileAt(area, door.x, door.y)), `${area.id} portal ${door.x},${door.y} sits on a wall or the ground`);
   }
 }
 // The plaza's east door is a hole in its wall, and it opens onto the region.
@@ -201,9 +208,9 @@ for (const camera of [corner, middle, far]) {
 assert.equal(view.tileAtPoint(corner, -1, 5, width, height), null, "a click outside the map is null");
 
 // 7. Limits derive from the data and stay large enough for the longest route.
-assert.equal(atlas.AREA_BOUNDS.cols, width, "bounds match the widest grid");
-assert.equal(atlas.AREA_BOUNDS.rows, height, "bounds match the tallest grid");
-assert.ok(atlas.MAX_PATH_STEPS >= width + height - 2, "a whole-map route fits in one path action");
+assert.ok(atlas.AREA_BOUNDS.cols >= width, "bounds cover oldcity width");
+assert.ok(atlas.AREA_BOUNDS.rows >= height, "bounds cover oldcity height");
+assert.ok(atlas.MAX_PATH_STEPS >= atlas.AREA_BOUNDS.cols + atlas.AREA_BOUNDS.rows - 2, "a whole-map route fits in one path action");
 
 // 8. Saves: a region is kept as it is, an unknown area stays dormant, v1 lifts.
 {
@@ -285,10 +292,11 @@ const anchorList = anchors.ANCHORS;
 const anchorIds = new Set(anchorList.map(anchor => anchor.id));
 assert.equal(anchorIds.size, anchorList.length, "anchor ids are unique");
 for (const anchor of anchorList) {
-  assert.equal(anchor.templateId, REGION_ID, `${anchor.id} belongs to the region`);
+  const anchorArea = atlas.areaOf(anchor.templateId);
+  assert.ok(anchorArea && anchorArea.kind === "region", `${anchor.id} belongs to a region`);
   assert.ok(anchor.id.startsWith(`${anchor.templateId}:`), `${anchor.id} is namespaced by its template`);
-  assert.ok(maps.isWalkable(maps.tileAt(region, anchor.x, anchor.y)), `${anchor.id} stands on walkable ground`);
-  assert.equal(region.doors.some(door => door.x === anchor.x && door.y === anchor.y), false, `${anchor.id} is not on a door`);
+  assert.ok(maps.isWalkable(maps.tileAt(anchorArea, anchor.x, anchor.y)), `${anchor.id} stands on walkable ground`);
+  assert.equal(anchorArea.doors.some(door => door.x === anchor.x && door.y === anchor.y), false, `${anchor.id} is not on a door`);
   assert.equal(anchors.anchorAt(anchor.templateId, anchor.x, anchor.y - 1)?.id, anchor.id, `${anchor.id} also answers from its top tile`);
 }
 const byId = (id) => anchorList.find(anchor => anchor.id === id);

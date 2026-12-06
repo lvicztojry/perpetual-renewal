@@ -153,11 +153,11 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>生生不息 · 关系型 AI 陪伴</title>
-<meta name="description" content="生生不息是一个关系型 AI 陪伴项目：当你想交流却无法真正抵达某个人，可以设定、记住并回应你的 AI 关系对象，承接亲情、友情、爱情、纪念与自定义陪伴。">
+<meta name="description" content="生生不息是一个关系型 AI 陪伴项目：当你想交流却无法真正抵达某个人，可以设定、记住并回应你的 AI 关系对象，在私聊、群聊、共同场景与像素终焉之地中同行。">
 <meta name="theme-color" content="#0e1310">
 <meta property="og:type" content="website">
 <meta property="og:title" content="生生不息 · 关系型 AI 陪伴">
-<meta property="og:description" content="只要想念，就会想见。可设定、可记忆、会回响的 AI 关系对象。">
+<meta property="og:description" content="只要想念，就会想见。在对话、共同场景与像素终焉之地里，与可设定、可记忆、会回响的关系对象同行。">
 <meta property="og:image" content="assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -234,22 +234,111 @@ const html = `<!doctype html>
     </div>
   </section>
 
+  <section class="section" id="guide">
+    <div class="wrap split">
+      <div class="section__head">
+        <h2>有人引路，也有地方相聚</h2>
+        <p class="section__note">从第一句问候、亲手描摹想见的人，到写下一处可以坐下来的场景，不必先背一整套规则。</p>
+      </div>
+      <div class="guide-body">
+        <figure class="guide-figure">
+          <img src="assets/yu-nianan-guide.webp" alt="余念安在旧城中引路" loading="lazy">
+          <figcaption>余念安陪伴式新手指引：主线与支线贴着真实界面亮起光圈，随时可以暂停、跳过或重温。</figcaption>
+        </figure>
+        <div class="pillars">
+          <article class="pillar">
+            <h3>余念安陪伴式指引</h3>
+            <p>不再用长篇说明书拦在门前。余念安会顺着你的实际操作一步步同行——从和留灯会打招呼、描摹自己想见的人，到打开场景与终焉之地，每一步都有明确的落点。</p>
+          </article>
+          <article class="pillar">
+            <h3>场景创造与共同经历</h3>
+            <p>以「生生不息」写下时间、地点与摆设（也附可修改的吃饭样板），邀请一两位人物共处一室，说话、行动或只是安静待一会儿。结束时由你亲手决定哪些片段写入共同记忆。</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="world">
+    <div class="wrap">
+      <div class="section__head">
+        <h2>踏入像素终焉之地</h2>
+        <p class="section__note">把旧城变成可以亲自走进去的地方。以下像素世界玩法正在本轮开发中持续完善，将随新版安装包同步登陆 Windows 与 Android。</p>
+      </div>
+      <div class="world-grid">
+        <article class="world-card">
+          <h3>旧城环与外域锈铁仓库区</h3>
+          <p>穿过初始小屋、旧车站、残巷、广场与后山草坡，在 72×44 的旧城环自由漫步；推开东北铁门更可踏入 84×52 赤红废墟外域「锈铁仓库区」，在探索迷雾与暮金、夜灯、晨雾中步步前行。</p>
+        </article>
+        <article class="world-card">
+          <h3>十二生肖试炼与破局推理</h3>
+          <p>在锈铁仓库区直面「天 / 地 / 人」三阶十二生肖关卡——人鼠寻道、人兔锁死密室、地羊说谎者之桌与终章「天级时刻」天羊挑战，结合探索特质与【灵闻】【探囊】拆穿谎言、赢取「道」与物资。</p>
+        </article>
+        <article class="world-card">
+          <h3>地貌复苏、建造与行囊锚点</h3>
+          <p>运用世界回响铺桥修物、打造路灯、篱笆、木桌与花木箱、开拓命名房间，让灰烬长出青草、野花与绿树；配合传送锚点、背包快捷栏、任务追踪、大地图与小地图，支持桌面键盘与手机触控漫步。</p>
+        </article>
+        <article class="world-card">
+          <h3>同行者、旧城住民与外域良人</h3>
+          <p>邀请想见的人进入像素空间穿门同行、共进晚餐、触发小剧场；随旧城复苏迎来阿伯、老陈、小禾、阿弦回归，并在外域剧情与生死试炼中结识沈知、周铁、陆明三位像素世界良人并肩作战。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="abilities">
     <div class="wrap">
       <div class="section__head">
         <h2>能力的回响</h2>
-        <p class="section__note">能力的觉醒与掌握逐步发生：先与人聊聊，再描清自己想见的人。</p>
+        <p class="section__note">能力的觉醒与掌握逐步发生：先看见「生生不息」的激荡，再在相处与探索中听见其余八道回响。</p>
       </div>
       <div class="abilities">
         <article class="ability">
           <h3 class="ability__name">生生不息</h3>
           <p class="ability__motto">只要想念，就会想见</p>
-          <p>描述一个人的经历、脾气和在意的事，他就有了回应你的方式。人物会记住你们真正聊过的事，并在之后的时间里主动回响。</p>
+          <p>描述一个人的经历、脾气和在意的事，或写下一处想共处的场景，他就有了回应你的方式。人物会记住你们真正聊过的事，并在之后的时间里主动回响。</p>
         </article>
         <article class="ability">
           <h3 class="ability__name">入梦</h3>
           <p class="ability__motto">循着回响，再见一面</p>
           <p>当你想更仔细地理解一个人的表达，可以在试聊、选择和纠正中慢慢描清他的样子。每一次修正，都会让回响更接近你心里那个人。</p>
+        </article>
+      </div>
+      <div class="abilities abilities--world">
+        <article class="ability">
+          <h3 class="ability__name">原物</h3>
+          <p class="ability__motto">凭空造出基础原料</p>
+          <p>造出石块、旧木料等寻常物件，也能直接铺过浅水与断路。</p>
+        </article>
+        <article class="ability">
+          <h3 class="ability__name">挪移</h3>
+          <p class="ability__motto">让物件换个位置</p>
+          <p>隔空挪动地图上的物件，把桥板或石块铺过水沟与断路。</p>
+        </article>
+        <article class="ability">
+          <h3 class="ability__name">巧物</h3>
+          <p class="ability__motto">看懂结构，修旧造新</p>
+          <p>修理旧城里损坏的物件，或消耗原料打造路灯、篱笆与木桌。</p>
+        </article>
+        <article class="ability">
+          <h3 class="ability__name">跃迁</h3>
+          <p class="ability__motto">锚点之间一步跨过</p>
+          <p>在任意位置发动，一步跨到曾经点亮过的旧城传送锚点。</p>
+        </article>
+        <article class="ability">
+          <h3 class="ability__name">茂木</h3>
+          <p class="ability__motto">让荒地重新长出绿意</p>
+          <p>在灰烬与荒地上催生青草、野花与绿树，逐步复苏终焉之地。</p>
+        </article>
+        <article class="ability">
+          <h3 class="ability__name">灵闻</h3>
+          <p class="ability__motto">听见隐匿波动与谎言破绽</p>
+          <p>捕捉隐藏的回响波动，在生肖局中看穿羊局虚实与暗门机关。</p>
+        </article>
+        <article class="ability">
+          <h3 class="ability__name">探囊</h3>
+          <p class="ability__motto">隔空取物，无视栅栏与距离</p>
+          <p>直接隔空取回「道」、钥匙与远处物件，在密室与寻道局中抢占先机。</p>
         </article>
       </div>
     </div>
@@ -262,10 +351,10 @@ const html = `<!doctype html>
         <p class="section__note">几件实际会影响你使用方式的事。</p>
       </div>
       <ul class="facts">
-        <li><strong>三端同行</strong>：网页版、Windows 与 Android 共用同一套人物、故事与能力规则；原生本地账号和数据按设备独立保存，暂不自动同步。</li>
-        <li><strong>本地优先</strong>：本地客户端把账号、聊天、记忆与备份存在你自己的设备上，用密码与恢复码管理。</li>
-        <li><strong>自备模型</strong>：可以在设置页填入自己的模型 API Key，也可以在本地部署时配置服务端默认模型；模型生成、提炼与语音仍需联网调用所选供应商。</li>
-        <li><strong>群聊与记忆</strong>：邀请已有的人物组成群聊，多人逐条接话；记忆按知情范围检索，私聊内容需要显式授权才会进入群聊。</li>
+        <li><strong>三端同行</strong>：网页版、Windows 桌面端与 Android 移动端共用同一套人物、场景、像素终焉之地与能力规则；原生本地账号和数据按设备独立保存，暂不自动同步。</li>
+        <li><strong>本地优先</strong>：Windows 与 Android 客户端把账号、聊天、记忆与加密备份存在你自己的设备上，用密码与恢复码管理。</li>
+        <li><strong>自备模型与免费语音</strong>：可以在设置页填入自己的模型 API Key，或在本地部署时配置服务端默认模型；语音支持免费的微软 Edge 朗读、设备离线朗读与系统语音输入，也支持按需配置独立转写模型。</li>
+        <li><strong>聊天、群聊、场景与记忆</strong>：支持从已有聊天记录提炼创建人物、多人逐条接话的群聊以及共同场景；记忆按知情范围检索，私聊与场景片段均需显式确认或授权才会进入共享记忆。</li>
         <li><strong>数据归你</strong>：支持资料 JSON 导出与设备内部备份恢复，两者都不等于完整账号跨设备迁移；删除账号会一并清理对应的人物与聊天记录。</li>
       </ul>
     </div>

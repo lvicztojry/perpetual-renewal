@@ -3,32 +3,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClientId } from "@/lib/client-sync/id";
 import { playAbilityIntro } from "@/lib/ability-events";
-import { DIRS, doorHint, move, type Direction } from "@/lib/world/rules";
+import { applyAction, DIRS, doorHint, move, parseLocalActorIntent, type Direction } from "@/lib/world/rules";
 import { areaOf } from "@/lib/world/atlas";
-import { ABILITY_INTRO_KIND, WORLD_ABILITIES, type WorldAbilityId, type WorldState, type WorldView } from "@/lib/world/types";
+import { ABILITY_INTRO_KIND, WORLD_ABILITIES, type WorldAbilityId, type WorldActorAction, type WorldActorEmote, type WorldState, type WorldView } from "@/lib/world/types";
+import type { CompanionTraitId } from "@/lib/world/traits";
 
 const DIRS_ORDER: Direction[] = ["up", "down", "left", "right"];
 /** One tile the player stepped onto, in the room they stepped in. */
 type WalkStep = { x: number; y: number; facing: Direction };
-/** One click-to-walk plan: shown at once, sent once, replaced by a newer click. */
-type RoutePlan = {
-  base: WorldView;
-  steps: WalkStep[];
-  /** First tile of the plan, drawn at once when the plan crosses a door. */
-  preview: { x: number; y: number; facing: Direction } | null;
-  /** A newer click replaced this plan, so it is never sent. */
-  dropped: boolean;
-};
 /** How long a burst of walking waits before it is sent as one server action. */
-const WALK_FLUSH_MS = 220;
+const WALK_FLUSH_MS = 180;
 /** The server accepts at most this many steps in one path. */
 const WALK_BATCH_LIMIT = 128;
-/** How long a click's first step shows before a newer click may replace it. */
-const ROUTE_FRAME_MS = 120;
+/** Smooth step cadence when clicking a distant tile. */
+const AUTO_STEP_MS = 65;
 
-export type WorldPerson = { id: string; name: string; speakingStyle: string };
+export type WorldPerson = {
+  id: string;
+  name: string;
+  speakingStyle: string;
+  personality?: string[];
+  background?: string | null;
+  relationshipKind?: string;
+  customKind?: string | null;
+};
 export type WorldPayload = { world: WorldView; companions: WorldPerson[]; created: boolean };
-export type WorldReply = { companionId: string; name: string; content: string };
+export type WorldReply = { companionId: string; name: string; content: string; narration?: string; action?: WorldActorAction | null };
+export type ActorBubble = { companionId: string; name: string; text: string; emote?: WorldActorEmote; at: number };
 
 class WorldUiError extends Error {
   constructor(message: string, readonly code?: string) { super(message); }
@@ -42,238 +43,283 @@ export function useWorldController(userId?: string) {
   const [notice, setNotice] = useState("");
   const [talkWith, setTalkWith] = useState<WorldPerson | null>(null);
   const [talks, setTalks] = useState<WorldReply[]>([]);
-  const [failedTalk, setFailedTalk] = useState<{ person: WorldPerson; content: string; actionId: string } | null>(null);
+  const [failedTalk, setFailedTalk] = useState<{ person: WorldPerson; content: string; actionId: string; remote?: boolean } | null>(null);
+  const [bubble, setBubble] = useState<ActorBubble | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const [walkTarget, setWalkTarget] = useState<{ x: number; y: number } | null>(null);
+
   const mounted = useRef(false);
-  const abort = useRef<AbortController | null>(null);
+  const controllers = useRef<Set<AbortController>>(new Set());
+  /** Latest optimistic state shown on screen. */
   const worldRef = useRef<WorldView | null>(null);
-  // Every mutation runs one after another. Dropping an action because a walk was
-  // still saving made a fast "pick" click look ignored, so nothing is dropped.
-  // A walk reserves its place on this same tail, so a pick after it waits.
+  /** Last server-confirmed state (owns the authoritative revision). */
+  const confirmedWorldRef = useRef<WorldView | null>(null);
+
+  // Every non-walk mutation runs one after another on this tail.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const walkLaterRef = useRef<() => void>(() => {});
-  // The newest click plan, the timer that draws its first step, and whether the
-  // shown world already includes a saved route (so a draft must not overwrite it).
-  const latestRoute = useRef<RoutePlan | null>(null);
-  const drawTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const syncSent = useRef(false);
   const enqueue = useCallback(<T,>(run: () => Promise<T>): Promise<T> => {
     const next = queue.current.then(run, run);
     queue.current = next.then(() => undefined, () => undefined);
     return next;
   }, []);
-  /**
-   * Walking is not queued behind other actions: a step shows at once, and the
-   * batch of steps is flushed after a short breath. While anything else is still
-   * on its way the steps wait for it, so a walk never jumps ahead of a pick.
-   */
-  const actionPending = useRef(0);
-  // Steps taken since the last confirmed save, and the world that save started from.
-  const pendingWalk = useRef<WalkStep[]>([]);
-  const baseWorld = useRef<WorldView | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushing = useRef(false);
-  // A door step is on its way; the room it leads to is not known yet.
-  const doorPending = useRef(false);
-  // The save a burst is waiting on, so an action can wait for it without asking.
-  const inflight = useRef<Promise<void> | null>(null);
 
-  const accept = useCallback((value: WorldView) => {
+  const actionPending = useRef(0);
+  /** Contiguous steps already shown locally, waiting to be saved on top of confirmedWorldRef. */
+  const pendingWalk = useRef<WalkStep[]>([]);
+  /** Steps taken optimistically in the destination room while a door transition is in flight. */
+  const postDoorWalk = useRef<WalkStep[]>([]);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inflight = useRef<Promise<void> | null>(null);
+  /** True once a door step has been queued and we are waiting for the destination map. */
+  const doorPending = useRef(false);
+  /** True while an optimistic leap is in flight so an earlier walk reply never snaps the view back. */
+  const suppressWalkVisual = useRef(false);
+  /** Brief grace period after entering a new room so held keys / double-taps never bounce you back. */
+  const doorCooldownUntil = useRef(0);
+  /** Remaining directions of an active click-to-walk route. */
+  const autoDirs = useRef<Direction[]>([]);
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoEndsAtDoor = useRef(false);
+
+  const cancelAutoWalk = useCallback(() => {
+    const hadDoorPlan = autoEndsAtDoor.current;
+    autoDirs.current = [];
+    autoEndsAtDoor.current = false;
+    if (autoTimer.current !== null) {
+      clearTimeout(autoTimer.current);
+      autoTimer.current = null;
+    }
+    setWalkTarget(null);
+    return hadDoorPlan;
+  }, []);
+
+  const abortAll = useCallback(() => {
+    for (const controller of controllers.current) controller.abort();
+    controllers.current.clear();
+  }, []);
+
+  const showWorld = useCallback((value: WorldView) => {
     worldRef.current = value;
     setWorld(value);
-    syncSent.current = true;
+  }, []);
+
+  const acceptConfirmed = useCallback((value: WorldView) => {
+    confirmedWorldRef.current = value;
+    worldRef.current = value;
+    setWorld(value);
   }, []);
 
   /**
    * Re-apply steps pressed while a save was on the wire, so the reply to that
-   * save does not snap the character back to where it started from. Only steps in
-   * the same room are replayed; crossing a door is left to the next save.
+   * save never snaps the character back. Returns the resulting view AND the
+   * subset of steps that still apply cleanly (including a trailing door step).
    */
-  const replaySteps = (server: WorldView, steps: WalkStep[]): WorldView => {
+  const replayPending = (server: WorldView, steps: WalkStep[]): { view: WorldView; kept: WalkStep[]; hasDoor: boolean } => {
     let next = server;
+    const kept: WalkStep[] = [];
+    let hasDoor = false;
     for (const step of steps) {
       if (next.encounter?.status === "active") break;
-      const result = move(next, dirBetween({ x: next.x, y: next.y }, step));
-      if (!result.moved || result.state.roomId !== next.roomId) break;
+      const dir = dirBetween({ x: next.x, y: next.y }, step);
+      const result = move(next, dir);
+      if (!result.moved) break;
+      if (result.state.roomId !== next.roomId) {
+        // Keep the door step so the next flush sends it immediately, AND keep the
+        // optimistic destination room on screen so an earlier batch reply never snaps
+        // the player back to the room they just left.
+        next = { ...next, ...result.state, revision: server.revision };
+        kept.push(step);
+        hasDoor = true;
+        break;
+      }
       if (result.state.x !== step.x || result.state.y !== step.y) break;
-      next = { ...next, ...result.state, revision: next.revision };
+      next = { ...next, ...result.state, revision: server.revision };
+      kept.push(step);
     }
-    return next;
+    return { view: next, kept, hasDoor };
   };
 
   const readJson = useCallback(async (path: string, controller: AbortController, body?: unknown) => {
-    const response = await fetch(path, { signal: controller.signal, ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      if (response.status === 401) throw new WorldUiError("请重新登录后再继续。");
-      throw new WorldUiError(typeof data.error === "string" ? data.error : "暂时无法完成，请稍后重试。", data.code);
+    controllers.current.add(controller);
+    try {
+      const response = await fetch(path, {
+        signal: controller.signal,
+        ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 401) throw new WorldUiError("请重新登录后再继续。");
+        throw new WorldUiError(typeof data.error === "string" ? data.error : "暂时无法完成，请稍后重试。", data.code);
+      }
+      return data;
+    } finally {
+      controllers.current.delete(controller);
     }
-    return data;
   }, []);
 
   const load = useCallback(async () => {
-    abort.current?.abort();
-    const controller = new AbortController(); abort.current = controller;
-    // Steps already shown are about to be replaced by the server's truth.
+    abortAll();
+    cancelAutoWalk();
     pendingWalk.current = [];
-    baseWorld.current = null;
-    syncSent.current = true;
-    if (latestRoute.current) { latestRoute.current.dropped = true; latestRoute.current = null; }
-    if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
+    postDoorWalk.current = [];
+    doorPending.current = false;
+    if (flushTimer.current !== null) { clearTimeout(flushTimer.current); flushTimer.current = null; }
+    const controller = new AbortController();
     setBusy("load"); setError("");
     try {
       const data = await readJson("/api/world", controller) as WorldPayload;
       if (!mounted.current || controller.signal.aborted) return;
-      accept(data.world); setCompanions(data.companions ?? []);
+      acceptConfirmed(data.world);
+      setCompanions(data.companions ?? []);
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof WorldUiError ? failure.message : "像素世界暂时没有读取成功，请稍后重试。");
     } finally { if (!controller.signal.aborted) setBusy(null); }
-  }, [accept, readJson]);
+  }, [abortAll, acceptConfirmed, cancelAutoWalk, readJson]);
 
-  // A refresh or another page in the same tab keeps the unsent steps: they are
-  // stored under the save they belong to and dropped if the server has moved on.
   useEffect(() => () => {
-    if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
-    if (drawTimer.current !== null) { clearTimeout(drawTimer.current); drawTimer.current = null; }
+    if (flushTimer.current !== null) { clearTimeout(flushTimer.current); flushTimer.current = null; }
+    if (autoTimer.current !== null) { clearTimeout(autoTimer.current); autoTimer.current = null; }
   }, []);
 
   useEffect(() => {
     mounted.current = true;
     let cancelled = false;
     void Promise.resolve().then(() => { if (!cancelled) void load(); });
-    return () => { cancelled = true; mounted.current = false; abort.current?.abort(); };
-  }, [load]);
+    return () => { cancelled = true; mounted.current = false; abortAll(); };
+  }, [abortAll, load]);
 
+  const flushWalkNowRef = useRef<() => Promise<void>>(async () => {});
+
+  const scheduleWalkFlush = useCallback(() => {
+    if (inflight.current) return;
+    if (flushTimer.current !== null) clearTimeout(flushTimer.current);
+    flushTimer.current = setTimeout(() => {
+      flushTimer.current = null;
+      void flushWalkNowRef.current();
+    }, WALK_FLUSH_MS);
+  }, []);
 
   /**
-   * Send the steps taken since the last save as one `path` action. Every step was
-   * already shown locally, so this only confirms it: exactly one request per burst
-   * instead of one per key press, and the position is adopted from the server.
-   *
-   * A save never waits on the queue; anything sent after it waits instead, in
-   * `act` and `syncRoute`, which both settle walking first.
+   * Flush pending steps as one idempotent `path` action against `confirmedWorldRef.revision`.
+   * Because only one flush is ever in-flight at a time and every step is contiguous from
+   * `confirmedWorldRef`, replies never race or snap the character backward.
    */
   const flushWalkNow = useCallback((): Promise<void> => {
     if (inflight.current) return inflight.current;
+    if (!pendingWalk.current.length) return Promise.resolve();
+    const base = confirmedWorldRef.current;
+    if (!base) return Promise.resolve();
+
+    if (flushTimer.current !== null) { clearTimeout(flushTimer.current); flushTimer.current = null; }
+    const slice = pendingWalk.current.slice(0, WALK_BATCH_LIMIT);
+    pendingWalk.current = pendingWalk.current.slice(slice.length);
+    const sliceRoomId = base.roomId;
+
     const run = async () => {
-    timer.current = null;
-    const batch = pendingWalk.current;
-    if (!batch.length) return;
-    const base = baseWorld.current;
-    if (!base) return;
-    flushing.current = true;
-    // A burst longer than the server's limit is sent in slices, in order; the
-    // rest stay in `pendingWalk` with the base they started from.
-    const slice = batch.slice(0, WALK_BATCH_LIMIT);
-    pendingWalk.current = batch.slice(slice.length);
-    baseWorld.current = pendingWalk.current.length ? base : null;
-    const controller = new AbortController(); abort.current = controller;
-    try {
-      const data = await readJson("/api/world", controller, { actionId: createClientId(), revision: base.revision, action: { kind: "path", steps: slice.map(step => ({ ...step })) } });
-      if (mounted.current && !controller.signal.aborted) {
+      const controller = new AbortController();
+      try {
+        const data = await readJson("/api/world", controller, {
+          actionId: createClientId(),
+          revision: base.revision,
+          action: { kind: "path", steps: slice.map(step => ({ ...step })) }
+        });
+        if (!mounted.current || controller.signal.aborted) return;
         const server = (data as { world: WorldView }).world;
-        // Steps pressed while this save was on the wire are newer than the reply:
-        // replay them onto it instead of snapping the character back to the save.
-        const later = pendingWalk.current;
-        // A retired draft (its plan was replaced by a newer click) is the newest
-        // thing on screen: the reply is older, so it is not adopted.
-        if (syncSent.current) accept(later.length ? replaySteps(server, later) : server);
-        if (later.length) baseWorld.current = server;
+        confirmedWorldRef.current = server;
+        if (suppressWalkVisual.current) {
+          pendingWalk.current = [];
+          postDoorWalk.current = [];
+          doorPending.current = false;
+          return;
+        }
+        if (server.roomId !== sliceRoomId) {
+          // Crossed a door: drop any stale same-room steps, then replay any
+          // steps already taken optimistically in the destination room.
+          pendingWalk.current = [];
+          doorPending.current = false;
+          doorCooldownUntil.current = Date.now() + 550;
+          cancelAutoWalk();
+          const queued = postDoorWalk.current;
+          postDoorWalk.current = [];
+          if (queued.length) {
+            const { view, kept, hasDoor } = replayPending(server, queued);
+            pendingWalk.current = kept;
+            doorPending.current = hasDoor;
+            showWorld(view);
+          } else {
+            showWorld(server);
+          }
+        } else {
+          const { view, kept, hasDoor } = replayPending(server, pendingWalk.current);
+          pendingWalk.current = kept;
+          doorPending.current = hasDoor;
+          if (hasDoor && postDoorWalk.current.length) {
+            const post = replayPending(view, postDoorWalk.current);
+            postDoorWalk.current = post.kept;
+            showWorld(post.view);
+          } else {
+            if (!hasDoor) postDoorWalk.current = [];
+            showWorld(view);
+          }
+        }
+      } catch (failure) {
+        if (!controller.signal.aborted) {
+          if (failure instanceof WorldUiError && failure.code !== "world_conflict") setNotice(failure.message);
+          pendingWalk.current = [];
+          postDoorWalk.current = [];
+          doorPending.current = false;
+          cancelAutoWalk();
+          await load();
+        }
       }
-    } catch (failure) {
-      if (!controller.signal.aborted) {
-        // A refused or stale step means the local picture is wrong: re-read instead
-        // of leaving the character somewhere the server does not agree with.
-        if (failure instanceof WorldUiError && failure.code !== "world_conflict") setNotice(failure.message);
-        // A refusal means the shown picture is wrong; the reload below replaces it.
-        syncSent.current = true;
-        pendingWalk.current = [];
-        baseWorld.current = null;
-        await load();
-      }
-    } finally {
-      flushing.current = false;
-      doorPending.current = false;
-      if (pendingWalk.current.length && timer.current === null) {
-        timer.current = setTimeout(() => void flushWalkNowRef.current(), WALK_FLUSH_MS);
-      }
-    }
     };
-    // A flush already on the wire holds every step pressed since; a second one
-    // waits for it and then sends the rest, never sending the same step twice.
+
     const task = run().finally(() => {
       if (inflight.current === task) inflight.current = null;
-      // Steps pressed while the save was on the wire are the next slice.
-      if (pendingWalk.current.length && timer.current === null && !flushing.current) walkLaterRef.current();
+      if (!mounted.current) return;
+      if (pendingWalk.current.length) {
+        if (doorPending.current) void flushWalkNowRef.current();
+        else scheduleWalkFlush();
+      } else {
+        doorPending.current = false;
+      }
     });
     inflight.current = task;
     return task;
-  }, [accept, load, readJson]);
+  }, [cancelAutoWalk, load, readJson, scheduleWalkFlush, showWorld]);
 
-  // Late callbacks (a timer, another action's reply) reach the current flush
-  // through this ref instead of through a stale closure.
-  const flushWalkRef = useRef<() => Promise<void>>(flushWalkNow);
-  const flushWalkNowRef = useRef<() => Promise<void>>(flushWalkNow);
-  useEffect(() => {
-    flushWalkRef.current = flushWalkNow;
-    flushWalkNowRef.current = flushWalkNow;
-  }, [flushWalkNow]);
+  useEffect(() => { flushWalkNowRef.current = flushWalkNow; }, [flushWalkNow]);
 
-  /** Schedule the pending steps; a burst of walking becomes one save. */
-  const walkLater = useCallback(() => {
-    // A save already on the wire picks these steps up when it lands.
-    if (inflight.current) return;
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flushWalkRef.current(), WALK_FLUSH_MS);
-  }, []);
-  useEffect(() => { walkLaterRef.current = walkLater; }, [walkLater]);
-
-  /**
-   * A walk still waiting for its save is settled before anything else changes the
-   * world, so a pick reads the position the player actually stands on. Returns
-   * false when the save failed; the caller must then stop and let the reload win.
-   */
+  /** Settle all pending walks before a non-walk action so revision and tile position are exact. */
   const settleWalk = useCallback(async (): Promise<boolean> => {
-    if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
-    // A save still on the wire is waited out too: its reply is about to replace
-    // the world this action would otherwise be sent from. Steps pressed while it
-    // was away are then sent as the next slice, until nothing is left.
-    for (let round = 0; round < 4; round += 1) {
+    cancelAutoWalk();
+    if (flushTimer.current !== null) { clearTimeout(flushTimer.current); flushTimer.current = null; }
+    for (let round = 0; round < 8; round += 1) {
       if (inflight.current) await inflight.current;
-      if (!pendingWalk.current.length) return true;
-      await flushWalkNow();
+      if (!pendingWalk.current.length && !postDoorWalk.current.length) return true;
+      if (pendingWalk.current.length) await flushWalkNow();
     }
-    return !pendingWalk.current.length;
-  }, [flushWalkNow]);
+    return !pendingWalk.current.length && !postDoorWalk.current.length;
+  }, [cancelAutoWalk, flushWalkNow]);
 
-  /**
-   * One persisted, idempotent action. Ability animations only follow a confirmed result.
-   * A `guard` is checked when the action finally runs, so a queued tap (a third
-   * arrow press after the patrol already caught you) is dropped instead of being
-   * sent against a world that no longer matches it.
-   */
   const act = useCallback((label: string, action: Record<string, unknown>, options: { animate?: WorldAbilityId; guard?: (world: WorldView) => boolean } = {}) => {
     actionPending.current += 1;
-    // Nothing appears to happen while an action waits its turn behind a walk.
-    // Marking it busy at once names the click that is being worked on.
     setBusy(label);
     return enqueue(async () => {
-      // Unsaved steps are settled first: otherwise this action would be sent from
-      // a tile the player already left, and the reply would put them back on it.
-      const current = await settleWalk().then(ok => ok ? worldRef.current : null);
+      const current = await settleWalk().then(ok => ok ? confirmedWorldRef.current ?? worldRef.current : null);
       if (!current || (options.guard && !options.guard(current))) {
         actionPending.current = Math.max(0, actionPending.current - 1);
         if (actionPending.current === 0 && mounted.current) setBusy(null);
         return null;
       }
-      const controller = new AbortController(); abort.current = controller;
+      const controller = new AbortController();
       setError("");
       try {
         const data = await readJson("/api/world", controller, { actionId: createClientId(), revision: current.revision, action });
         if (!mounted.current || controller.signal.aborted) return null;
         const next = (data as { world: WorldView }).world;
-        accept(next);
+        acceptConfirmed(next);
         if (options.animate && (data as { replayed?: boolean }).replayed === false) {
           playAbilityIntro({ kind: ABILITY_INTRO_KIND[options.animate] as "origin", autoPlay: true, short: true });
         }
@@ -281,8 +327,6 @@ export function useWorldController(userId?: string) {
       } catch (failure) {
         if (!controller.signal.aborted) {
           const message = failure instanceof WorldUiError ? failure.message : "暂时无法确认这次操作的结果。";
-          // A queue of taps can outlive what it was for. When the fight is over,
-          // say so plainly instead of painting the panel red.
           if (label === "fight" && (failure as WorldUiError).code === "world_no_encounter") setNotice(message);
           else setError(message);
           if (failure instanceof WorldUiError && failure.code === "world_conflict") {
@@ -293,150 +337,91 @@ export function useWorldController(userId?: string) {
         return null;
       } finally {
         actionPending.current = Math.max(0, actionPending.current - 1);
-        // A second queued action keeps the panel busy until it, too, is done.
         if (actionPending.current === 0 && mounted.current && !controller.signal.aborted) setBusy(null);
       }
     });
-  }, [accept, enqueue, load, readJson, settleWalk]);
+  }, [acceptConfirmed, enqueue, load, readJson, settleWalk]);
 
-  /**
-   * Walking is local-first: the step shows at once and is saved a moment later as
-   * part of the burst. A refused step is settled by the flush, which re-reads the
-   * world, so the character never keeps a position the server refused.
-   *
-   * A step never lands mid-encounter: the encounter has its own one-tile-at-a-time
-   * `fight` action, and mixing a stored exploration position into it is what made
-   * movement gibber after a patrol catch.
-   */
-  const walk = useCallback((dir: Direction) => {
+  /** Apply one local step and queue it on the single walk pipeline. */
+  const stepLocal = useCallback((dir: Direction): "stepped" | "door" | "blocked" => {
     const current = worldRef.current;
-    if (!current) return;
-    if (current.encounter?.status === "active") return;
-    // A door step has been sent and its answer (the new room) is on the way;
-    // more steps would be computed in the map the player is leaving.
-    if (doorPending.current) return;
+    if (!current || current.encounter?.status === "active") return "blocked";
     const { state, moved } = move(current, dir);
     if (!moved) {
-      // A gated door explains itself instead of silently refusing the step.
       const hint = doorHint(current, dir);
       if (hint) setNotice(hint);
-      accept(current);
-      return;
+      if (state.facing !== current.facing) showWorld({ ...current, facing: state.facing });
+      return "blocked";
     }
-    // Steps always belong to a save: without one to replay onto (an aborted
-    // save), start over from the position actually shown.
-    if (!baseWorld.current) { pendingWalk.current = []; baseWorld.current = current; }
-    pendingWalk.current.push({ x: state.x, y: state.y, facing: state.facing });
     if (state.roomId === current.roomId) {
-      accept({ ...current, ...state, revision: current.revision });
-      walkLater();
+      // Always report the stepped-onto tile in the CURRENT map.
+      const delta = DIRS[dir];
+      const step: WalkStep = { x: current.x + delta.dx, y: current.y + delta.dy, facing: dir };
+      if (doorPending.current) {
+        // Buffer post-door steps while the door transition is being confirmed so
+        // the first arrow-key step in the new room always responds immediately.
+        postDoorWalk.current.push(step);
+        showWorld({ ...current, ...state, revision: current.revision });
+        return "stepped";
+      }
+      pendingWalk.current.push(step);
+      showWorld({ ...current, ...state, revision: current.revision });
+      // When auto-walking straight to a door, let the walk + door step flush
+      // together in one single request instead of two back-to-back round-trips.
+      if (!autoEndsAtDoor.current || pendingWalk.current.length >= WALK_BATCH_LIMIT - 2) {
+        scheduleWalkFlush();
+      }
+      return "stepped";
+    }
+    // Brief arrival cooldown prevents held keys or accidental double-clicks from
+    // immediately bouncing you right back through the return door.
+    if (doorPending.current || Date.now() < doorCooldownUntil.current) return "blocked";
+    const delta = DIRS[dir];
+    pendingWalk.current.push({ x: current.x + delta.dx, y: current.y + delta.dy, facing: dir });
+    // Optimistically show the destination room right away so entering a door
+    // feels instant instead of freezing in front of the doorway.
+    doorPending.current = true;
+    postDoorWalk.current = [];
+    doorCooldownUntil.current = Date.now() + 650;
+    cancelAutoWalk();
+    showWorld({ ...current, ...state, revision: current.revision });
+    if (flushTimer.current !== null) { clearTimeout(flushTimer.current); flushTimer.current = null; }
+    void flushWalkNowRef.current();
+    return "door";
+  }, [cancelAutoWalk, scheduleWalkFlush, showWorld]);
+
+  /** Keyboard / D-pad walk: immediately cancels any click-walk and takes one step. */
+  const walk = useCallback((dir: Direction) => {
+    const hadDoorPlan = cancelAutoWalk();
+    const outcome = stepLocal(dir);
+    if (hadDoorPlan && outcome === "blocked" && pendingWalk.current.length) scheduleWalkFlush();
+  }, [cancelAutoWalk, scheduleWalkFlush, stepLocal]);
+
+  /** Drive the remaining steps of a click-to-walk path one tile at a time. */
+  const tickAutoWalkRef = useRef<() => void>(() => {});
+  const tickAutoWalk = useCallback(() => {
+    autoTimer.current = null;
+    const nextDir = autoDirs.current.shift();
+    if (!nextDir) { setWalkTarget(null); return; }
+    const outcome = stepLocal(nextDir);
+    if (outcome !== "stepped" || !autoDirs.current.length) {
+      if (outcome !== "stepped") {
+        const hadDoorPlan = cancelAutoWalk();
+        if (hadDoorPlan && outcome === "blocked" && pendingWalk.current.length) scheduleWalkFlush();
+      } else setWalkTarget(null);
       return;
     }
-    // Crossing a door travels; send that step alone, at once, and wait for the
-    // new room before any further step.
-    doorPending.current = true;
-    if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
-    void flushWalkNowRef.current();
-  }, [accept, walkLater]);
-
-  /** A draft of a route already sent has no effect but would cancel the next one. */
-  const updateDraft = useCallback<React.Dispatch<React.SetStateAction<WorldView | null>>>((next) => {
-    if (syncSent.current) return;
-    setWorld(next);
-  }, []);
+    autoTimer.current = setTimeout(() => tickAutoWalkRef.current(), AUTO_STEP_MS);
+  }, [cancelAutoWalk, scheduleWalkFlush, stepLocal]);
+  useEffect(() => { tickAutoWalkRef.current = tickAutoWalk; }, [tickAutoWalk]);
 
   /**
-   * Draw one walking frame towards the first tile of a plan, so a click moves the
-   * character at once instead of only when the server answers. Nothing is saved:
-   * the plan is already queued. The pause keeps two plans sent in one frame from
-   * both running and both saving.
+   * Click-to-walk: computes BFS immediately from the current optimistic position
+   * and feeds steps into the exact same walk pipeline as keyboard movement.
    */
-  const requestDraw = useCallback(() => {
-    if (drawTimer.current !== null) return;
-    drawTimer.current = setTimeout(() => {
-      drawTimer.current = null;
-      const plan = latestRoute.current;
-      if (!plan || !plan.preview) return;
-      // The preview is newer than any reply still on the wire; that reply is not
-      // allowed to pull the character back to the save it belongs to.
-      syncSent.current = false;
-      updateDraft(current => current ? { ...current, x: plan.preview!.x, y: plan.preview!.y, facing: plan.preview!.facing } : current);
-    }, ROUTE_FRAME_MS);
-  }, [updateDraft]);
-
-  /**
-   * A click route is a plan, not a walk: every step goes onto the same local draft
-   * at once, so a second click replaces the first instead of queuing behind it,
-   * and only the newest plan is ever sent. The first tile shows at once; the
-   * server confirms the whole plan a moment later.
-   */
-  const syncRoute = useCallback((base: WorldView, route: { x: number; y: number }[]) => {
-    const steps: WalkStep[] = [];
-    let x = base.x, y = base.y;
-    for (const tile of route) {
-      const facing: Direction = tile.x > x ? "right" : tile.x < x ? "left" : tile.y > y ? "down" : "up";
-      steps.push({ x: tile.x, y: tile.y, facing });
-      x = tile.x; y = tile.y;
-    }
-    // Doors are handled by the server: replay the route through the rules and
-    // predict a position only when it never leaves this place.
-    let simulated: WorldView = base;
-    let crossesDoor = false;
-    for (const tile of route) {
-      const result = move(simulated, dirBetween({ x: simulated.x, y: simulated.y }, tile));
-      if (!result.moved || result.state.roomId !== base.roomId) { crossesDoor = true; break; }
-      simulated = { ...simulated, ...result.state };
-    }
-    if (!crossesDoor) updateDraft({ ...base, x: simulated.x, y: simulated.y, facing: simulated.facing });
-    // A newer click replaces whatever plan was still waiting to be sent.
-    if (latestRoute.current) latestRoute.current.dropped = true;
-    const plan: RoutePlan = { base, steps, preview: steps[0] ? { ...steps[0] } : null, dropped: false };
-    latestRoute.current = plan;
-    // Show the first step at once, even when the plan crosses a door.
-    if (crossesDoor) requestDraw();
-    // The plan joins the queue: any steps already walked are saved first, then the
-    // whole route goes as its own idempotent action, sent with the revision the
-    // walk actually starts from.
-    enqueue(async () => {
-      // The route was computed from the position shown, so the walk still waiting
-      // to be saved is sent first; its answer then carries the newer revision.
-      if (!(await settleWalk())) return;
-      // A newer click replaced this plan while it waited; that plan is the one sent.
-      if (plan.dropped) return;
-      if (latestRoute.current === plan) latestRoute.current = null;
-      const current = worldRef.current;
-      if (!current || current.roomId !== base.roomId) return;
-      // A click is sent through the same burst as keyboard steps, not as a second
-      // request beside it: two senders racing for one revision is what made a
-      // click just after walking come back "already updated elsewhere" and lose
-      // the click.
-      setBusy("walk"); setError("");
-      syncSent.current = true;
-      pendingWalk.current = steps.map(step => ({ ...step }));
-      baseWorld.current = current;
-      try {
-        // The click joins the burst: a save already on the wire picks it up, and
-        // this waits until nothing is left, so a busy label never lies.
-        await settleWalk();
-      } finally {
-        if (mounted.current) setBusy(null);
-      }
-    });
-  }, [enqueue, requestDraw, settleWalk, updateDraft]);
-
-
-  /**
-   * Walking to a tile several squares away steps there one square at a time, so
-   * the server checks every step. The route comes from a breadth-first search over
-   * the rules' own `move`, so walls and furniture are never walked through; if the
-   * exact tile cannot be reached, the player walks as close as possible.
-   *
-   * `finalStep` appends one last step, which is how a click on a door walks you up
-   * to it and then through it.
-   */
-  const walkTo = useCallback((target: { x: number; y: number }, finalStep?: { x: number; y: number }) => enqueue(async () => {
-    // The route starts where the player actually stands, not where the last save left them.
-    const current = await settleWalk().then(ok => ok ? worldRef.current : null);
+  const walkTo = useCallback((target: { x: number; y: number }, finalStep?: { x: number; y: number }) => {
+    cancelAutoWalk();
+    const current = worldRef.current;
     if (!current) return;
     if (current.encounter?.status === "active") {
       setNotice("遭遇中请用方向键或地图下方的按钮移动。");
@@ -446,53 +431,60 @@ export function useWorldController(userId?: string) {
     const here = key({ x: current.x, y: current.y });
     if (here === key(target) && !finalStep) return;
     const distance = (p: { x: number; y: number }) => Math.abs(p.x - target.x) + Math.abs(p.y - target.y);
-    // The whole place, not a fixed node budget: a region is 72×44, and a far
-    // click on a long road needs a few thousand squares to find its route.
     const grid = areaOf(current.rooms.find(room => room.id === current.roomId)?.templateId ?? "");
     const limit = grid ? grid.grid[0].length * grid.grid.length : 4000;
     const parent = new Map<string, string>();
-    const queue: WorldState[] = [current];
+    const bfs: WorldState[] = [current];
     let best: WorldState = current;
     let bestDistance = distance(current);
-    for (let index = 0; index < queue.length && index < limit; index += 1) {
-      const state = queue[index];
+    for (let index = 0; index < bfs.length && index < limit; index += 1) {
+      const state = bfs[index];
       const score = distance(state);
       if (score < bestDistance) { best = state; bestDistance = score; }
       if (score === 0) { best = state; break; }
       for (const dir of DIRS_ORDER) {
         const result = move(state, dir);
-        if (!result.moved) continue;
-        // A door leaves this map; it is never used as a shortcut in the search.
-        if (result.state.roomId !== current.roomId) continue;
+        if (!result.moved || result.state.roomId !== current.roomId) continue;
         const next = result.state, nextKey = key(next);
         if (parent.has(nextKey)) continue;
         parent.set(nextKey, key(state));
-        queue.push(next);
+        bfs.push(next);
       }
     }
     if (best === current && !finalStep) {
-      // Nothing moved: say why instead of swallowing the click.
       const door = grid ? grid.doors.find(item => item.x === target.x && item.y === target.y) ?? null : null;
       const hint = door ? doorHint(current, dirBetween(current, target)) : null;
       setNotice(hint ?? "那里过不去，先走到能落脚的地方。");
       return;
     }
-    if (best === current) {
-      // The door tile is adjacent or already underfoot: the only step is the door.
-      const adjacent = here === key(finalStep!) || Math.abs(finalStep!.x - current.x) + Math.abs(finalStep!.y - current.y) === 1;
-      if (!adjacent) return;
-      await syncRoute(current, [{ x: finalStep!.x, y: finalStep!.y }]);
-      return;
+    const points: { x: number; y: number }[] = [];
+    if (best !== current) {
+      for (let node = key(best); node !== here; node = parent.get(node)!) {
+        const [x, y] = node.split(",").map(Number);
+        points.unshift({ x, y });
+      }
     }
-    const route: { x: number; y: number }[] = [];
-    for (let node = key(best); node !== here; node = parent.get(node)!) {
-      const [x, y] = node.split(",").map(Number);
-      route.unshift({ x, y });
+    if (finalStep) {
+      const last = points.at(-1) ?? { x: current.x, y: current.y };
+      const distToDoor = Math.abs(finalStep.x - last.x) + Math.abs(finalStep.y - last.y);
+      if (distToDoor === 1) points.push(finalStep);
+      else if (distToDoor > 1) {
+        setNotice("暂时走不到那扇门前，先清理挡路的地方。");
+        return;
+      }
     }
-    if (finalStep) route.push(finalStep);
-    // The whole path is one idempotent action, so a retry never walks twice.
-    await syncRoute(current, route);
-  }), [enqueue, settleWalk, syncRoute]);
+    if (!points.length) return;
+    const dirs: Direction[] = [];
+    let prev = { x: current.x, y: current.y };
+    for (const pt of points) {
+      dirs.push(dirBetween(prev, pt));
+      prev = pt;
+    }
+    autoDirs.current = dirs;
+    autoEndsAtDoor.current = Boolean(finalStep);
+    setWalkTarget(points.at(-1) ?? null);
+    tickAutoWalk();
+  }, [cancelAutoWalk, tickAutoWalk]);
 
   const awaken = useCallback((ability: WorldAbilityId) => act("awaken", { kind: "awaken", ability }, { animate: ability }), [act]);
   const chooseAbility = useCallback(async (ability: WorldAbilityId, target?: { x: number; y: number } | null) => {
@@ -509,12 +501,14 @@ export function useWorldController(userId?: string) {
       const objectId = selectedObjectId ?? findObjectAt(current, target)?.id;
       if (!objectId) { setNotice("先选一个想移动的物件。"); return; }
       const next = await act("shift", { kind: "shift", objectId, x: target.x, y: target.y }, { animate: "shift" });
-      // The move is done: drop the selection so the next click cannot repeat it.
       if (next) setSelectedObjectId(null);
+      return;
+    }
+    if (ability === "verdant") {
+      await act("verdant", { kind: "verdant", x: target.x, y: target.y }, { animate: "verdant" });
     }
   }, [act, selectedObjectId]);
 
-  /** Picking something up also clears the selection: the object is now in hand. */
   const pick = useCallback(async (objectId: string) => {
     if (!objectId) return null;
     const next = await act("pick", { kind: "pick", objectId });
@@ -525,77 +519,195 @@ export function useWorldController(userId?: string) {
   const learn = useCallback(() => act("learn", { kind: "learn", structure: "lamp" }, { animate: "craft" }), [act]);
   const repair = useCallback((objectId: string) => act("repair", { kind: "repair", objectId }, { animate: "craft" }), [act]);
   const invite = useCallback((companionId: string) => act("invite", { kind: "invite", companionId }), [act]);
+  const actorAction = useCallback((companionId: string, action: WorldActorAction) =>
+    act("actor:action", { kind: "actor:action", companionId, actorAction: action }), [act]);
   const createRoom = useCallback((name: string) => act("room", { kind: "room:create", name }), [act]);
   const visitRoom = useCallback((roomId: string) => act("room", { kind: "room:visit", roomId }), [act]);
-  /** Lighting an anchor is a plain act: no bell, and repeating it is a no-op. */
   const lightAnchor = useCallback((anchorId: string) => act("anchor", { kind: "anchor:light", anchorId }), [act]);
-  /** 跃迁 is heard: the bell and the display play only after the server accepts it. */
-  const leap = useCallback((anchorId: string) => act("leap", { kind: "leap", anchorId }, { animate: "leap" }), [act]);
+  const summonResident = useCallback(async (residentId: string) => {
+    const beforeCount = worldRef.current?.residents?.length ?? 0;
+    const next = await act("resident", { kind: "resident:summon", residentId });
+    if (next && (next.residents?.length ?? 0) > beforeCount) {
+      playAbilityIntro({ kind: "renewal", autoPlay: true, short: true });
+    }
+    return next;
+  }, [act]);
+  const meetAlly = useCallback(
+    (allyId: string) => act("ally", { kind: "ally:meet", allyId }),
+    [act]
+  );
+  const selectAlly = useCallback(
+    (allyId: string | null) => act("ally", { kind: "ally:select", allyId }),
+    [act]
+  );
+  const setCompanionTrait = useCallback(
+    (companionId: string, primary: CompanionTraitId, secondary?: CompanionTraitId) =>
+      act("trait", { kind: "trait:set", companionId, primary, ...(secondary ? { secondary } : {}) }),
+    [act]
+  );
+  const triggerVignette = useCallback(
+    (vignetteId: string, companionId: string) =>
+      act("vignette", { kind: "vignette:trigger", vignetteId, companionId }),
+    [act]
+  );
+  const zodiacStart = useCallback(
+    (gameId: string, companionId?: string) =>
+      act("zodiac", { kind: "zodiac:start", gameId, ...(companionId ? { companionId } : {}) }),
+    [act]
+  );
+  const zodiacChoice = useCallback(
+    (choiceId: string) => act("zodiac", { kind: "zodiac:choice", choiceId }),
+    [act]
+  );
+  const zodiacEcho = useCallback(
+    (ability: WorldAbilityId) => act("zodiac", { kind: "zodiac:echo", ability }, { animate: ability }),
+    [act]
+  );
+  const zodiacAssist = useCallback(
+    () => act("zodiac", { kind: "zodiac:assist" }),
+    [act]
+  );
+  const zodiacLeave = useCallback(
+    () => act("zodiac", { kind: "zodiac:leave" }),
+    [act]
+  );
+  const leap = useCallback((anchorId: string) => {
+    const current = worldRef.current;
+    let playedIntro = false;
+    if (current && current.encounter?.status !== "active") {
+      try {
+        const optimistic = applyAction(current, { kind: "leap", anchorId });
+        cancelAutoWalk();
+        if (flushTimer.current !== null) { clearTimeout(flushTimer.current); flushTimer.current = null; }
+        // Discard unsent walk steps: the leap replaces our coordinates immediately.
+        pendingWalk.current = [];
+        postDoorWalk.current = [];
+        doorPending.current = false;
+        suppressWalkVisual.current = true;
+        showWorld({ ...current, ...optimistic, revision: current.revision });
+        playAbilityIntro({ kind: "leap", autoPlay: true, short: true });
+        playedIntro = true;
+      } catch {
+        // Fall through to server validation & readable error message.
+      }
+    }
+    return act("leap", { kind: "leap", anchorId }, playedIntro ? {} : { animate: "leap" }).finally(() => {
+      suppressWalkVisual.current = false;
+    });
+  }, [act, cancelAutoWalk, showWorld]);
   const salvage = useCallback(async (objectId?: string) => {
     const next = await act("salvage", { kind: "salvage", objectId });
     if (next) setSelectedObjectId(null);
   }, [act]);
   const craftTable = useCallback(() => act("craft:table", { kind: "craft:table" }, { animate: "craft" }), [act]);
+  const originMaterial = useCallback((itemId: "stone" | "timber") => act("origin:material", { kind: "origin:material", itemId }, { animate: "origin" }), [act]);
+  const craftItem = useCallback((itemId: "fence" | "lantern_post" | "flower_box") => act("craft:item", { kind: "craft:item", itemId }, { animate: "craft" }), [act]);
   const meal = useCallback((companionId: string) => act("meal", { kind: "meal", companionId }), [act]);
   const active = (world: WorldView) => world.encounter?.status === "active";
-  // Encounter steps arrive one at a time. The guard drops a queued tap once the
-  // encounter has already ended (a patrol catch retreats to the cabin), so a
-  // third key press cannot reopen or misfire it after the retreat.
   const fight = useCallback((dir: Direction) => act("fight", { kind: "encounter:move", dir }, { guard: active }), [act]);
   const startFight = useCallback(() => act("encounter", { kind: "encounter:start" }, {
     guard: world => world.rooms.find(room => room.id === world.roomId)?.templateId === "station" && world.encounter?.status !== "active" && world.encounter?.status !== "won"
   }), [act]);
-  // Retreating is allowed even after the last key press already ended the fight
-  // (a patrol catch): the server then explains that the retreat no longer applies
-  // instead of the click disappearing under a disabled button.
   const leaveFight = useCallback(() => act("encounter", { kind: "encounter:leave" }), [act]);
 
-  // Talk joins the same queue: a reply must be sent with the newest revision,
-  // including one a walk or pick just saved.
-  const talk = useCallback((person: WorldPerson, content: string, actionId = createClientId()) => enqueue(async () => {
-    const current = worldRef.current;
+  const talk = useCallback((person: WorldPerson, content: string, options: { actionId?: string; remote?: boolean } = {}) => enqueue(async () => {
+    const actionId = options.actionId ?? createClientId();
+    const remote = Boolean(options.remote);
+    const current = await settleWalk().then(ok => ok ? confirmedWorldRef.current ?? worldRef.current : null);
     if (!current || !content.trim()) return;
-    const controller = new AbortController(); abort.current = controller;
+    const trimmed = content.trim();
+    const controller = new AbortController();
     setBusy("talk"); setError("");
     try {
-      const data = await readJson("/api/world", controller, { kind: "talk", actionId, revision: current.revision, companionId: person.id, content: content.trim() });
+      const data = await readJson("/api/world", controller, {
+        kind: "talk",
+        actionId,
+        revision: current.revision,
+        companionId: person.id,
+        content: trimmed,
+        ...(remote ? { remote: true } : {})
+      });
       if (!mounted.current || controller.signal.aborted) return;
-      accept((data as { world: WorldView }).world);
+      acceptConfirmed((data as { world: WorldView }).world);
       const reply = (data as { reply?: WorldReply }).reply;
-      if (reply) setTalks(items => [...items, reply].slice(-8));
+      if (reply) {
+        setTalks(items => [...items, reply].slice(-10));
+        setBubble({
+          companionId: person.id,
+          name: person.name,
+          text: reply.content,
+          emote: reply.action?.type === "emote" ? reply.action.emote : undefined,
+          at: Date.now()
+        });
+      }
       setFailedTalk(previous => previous?.actionId === actionId ? null : previous);
     } catch (failure) {
       if (!controller.signal.aborted) {
+        // Offline / unconfigured-LLM graceful fallback: if the message clearly expresses a
+        // physical world action (e.g. "你能过来吗" / "跟我一起走"), execute it deterministically!
+        const localIntent = parseLocalActorIntent(trimmed);
+        if (localIntent && (!(failure instanceof WorldUiError) || failure.code !== "world_conflict")) {
+          const latest = confirmedWorldRef.current ?? worldRef.current;
+          if (latest) {
+            try {
+              const fbController = new AbortController();
+              const fbData = await readJson("/api/world", fbController, {
+                actionId: createClientId(),
+                revision: latest.revision,
+                action: { kind: "actor:action", companionId: person.id, actorAction: localIntent }
+              });
+              if (mounted.current && !fbController.signal.aborted) {
+                acceptConfirmed((fbData as { world: WorldView }).world);
+                const fallbackLine = localIntent.type === "come_here" ? "好，我这就过来。"
+                  : localIntent.type === "follow" ? "嗯，我跟着你一起走。"
+                  : localIntent.type === "stay" ? "好，我先留在这里等你。"
+                  : localIntent.type === "move_to" ? "我去那边看看。"
+                  : localIntent.type === "meal" ? "坐下一起吃顿饭吧。"
+                  : localIntent.type === "leave" ? "那我先回去歇会儿，有事再叫我。"
+                  : "嗯，我听到了。";
+                const fbReply: WorldReply = { companionId: person.id, name: person.name, content: fallbackLine, action: localIntent };
+                setTalks(items => [...items, fbReply].slice(-10));
+                setBubble({ companionId: person.id, name: person.name, text: fallbackLine, at: Date.now() });
+                setFailedTalk(null);
+                return;
+              }
+            } catch {
+              // Fall through to normal error reporting below.
+            }
+          }
+        }
         if (failure instanceof WorldUiError && failure.code === "world_conflict") await load();
         if (!mounted.current) return;
-        setFailedTalk({ person, content, actionId });
+        setFailedTalk({ person, content: trimmed, actionId, remote });
         setError(failure instanceof WorldUiError ? failure.message : "人物暂时没有回应，可以重试这条消息。");
       }
     } finally { if (mounted.current && !controller.signal.aborted) setBusy(null); }
-  }), [accept, enqueue, load, readJson]);
+  }), [acceptConfirmed, enqueue, load, readJson, settleWalk]);
 
   const remember = useCallback((eventIds: string[]) => enqueue(async () => {
-    const current = worldRef.current;
+    const current = confirmedWorldRef.current ?? worldRef.current;
     if (!current || !eventIds.length) return;
-    const controller = new AbortController(); abort.current = controller;
+    const controller = new AbortController();
     setBusy("remember"); setError("");
     try {
       const data = await readJson("/api/world", controller, { kind: "remember", eventIds });
       if (!mounted.current || controller.signal.aborted) return;
-      accept((data as { world: WorldView }).world);
+      acceptConfirmed((data as { world: WorldView }).world);
       setReviewOpen(false);
       const count = (data as { memories?: number }).memories ?? 0;
       setNotice(count ? "这段经历已经记住，之后谈起时会知道它发生在这里。" : "这里还没有可记住的、有人参与的事。");
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof WorldUiError ? failure.message : "还没能记住这段经历，可以稍后重试。");
     } finally { if (mounted.current && !controller.signal.aborted) setBusy(null); }
-  }), [accept, enqueue, readJson]);
+  }), [acceptConfirmed, enqueue, readJson]);
 
   return {
-    userId, world, companions, busy, error, notice, talks, talkWith, reviewOpen, selectedObjectId, failedTalk,
-    setNotice, setTalks, setTalkWith, setReviewOpen, setSelectedObjectId, setError,
-    reload: load, walk, walkTo, awaken, chooseAbility, pick, place, learn, repair, invite, talk, remember, fight, startFight,
-    leaveFight, createRoom, visitRoom, salvage, craftTable, meal, lightAnchor, leap
+    userId, world, companions, busy, error, notice, talks, talkWith, reviewOpen, selectedObjectId, failedTalk, walkTarget, bubble,
+    setNotice, setTalks, setTalkWith, setReviewOpen, setSelectedObjectId, setError, setBubble,
+    reload: load, walk, walkTo, awaken, chooseAbility, pick, place, learn, repair, invite, actorAction, talk, remember, fight, startFight,
+    leaveFight, createRoom, visitRoom, salvage, craftTable, originMaterial, craftItem, meal, lightAnchor, leap,
+    summonResident, meetAlly, selectAlly, setCompanionTrait, triggerVignette,
+    zodiacStart, zodiacChoice, zodiacEcho, zodiacAssist, zodiacLeave
   };
 }
 

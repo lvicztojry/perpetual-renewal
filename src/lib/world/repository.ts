@@ -14,7 +14,11 @@ export interface WorldRepository {
   read(userId: string): Promise<StoredWorld | null>;
   /** Create-if-missing with the same idempotency rules as scene creation. */
   ensure(userId: string, seed: () => StoredWorld): Promise<{ world: StoredWorld; created: boolean }>;
-  mutate(userId: string, run: (world: StoredWorld, people: WorldPerson[]) => WorldChange): Promise<StoredWorld>;
+  mutate(
+    userId: string,
+    run: (world: StoredWorld, people: WorldPerson[]) => WorldChange,
+    options?: { withPeople?: boolean }
+  ): Promise<StoredWorld>;
   people(userId: string): Promise<WorldPerson[]>;
 }
 
@@ -86,14 +90,22 @@ export class PrismaWorldRepository implements WorldRepository {
       const created = seed();
       await tx.worldWorkspace.create({ data: { userId, revision: created.revision, state: created as unknown as Prisma.InputJsonValue } });
       return { world: created, created: true };
-    });
+    }, { maxWait: 10_000, timeout: 20_000 });
   }
-  async mutate(userId: string, run: (world: StoredWorld, people: WorldPerson[]) => WorldChange) {
+  async mutate(
+    userId: string,
+    run: (world: StoredWorld, people: WorldPerson[]) => WorldChange,
+    options?: { withPeople?: boolean }
+  ) {
+    const loadPeople = options?.withPeople ?? true;
     return this.db.$transaction(async tx => {
       await lockWorkspaceOwner(tx, userId, { missing, conflict });
-      const row = await tx.worldWorkspace.findUnique({ where: { userId } });
+      const [row, rawPeople] = await Promise.all([
+        tx.worldWorkspace.findUnique({ where: { userId } }),
+        loadPeople ? tx.companion.findMany({ where: { userId } }) : Promise.resolve([])
+      ]);
       if (!row) throw missing();
-      const people = (await tx.companion.findMany({ where: { userId } })).map(p => ({ ...p, createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString(), proactiveFrequencyPreset: p.proactiveFrequencyPreset as CompanionRecord["proactiveFrequencyPreset"] }));
+      const people = rawPeople.map(p => ({ ...p, createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString(), proactiveFrequencyPreset: p.proactiveFrequencyPreset as CompanionRecord["proactiveFrequencyPreset"] }));
       const before = row.state as unknown as StoredWorld;
       const result = run(clone(before), people);
       const next = bumpRevision(before, result.world);
@@ -101,10 +113,12 @@ export class PrismaWorldRepository implements WorldRepository {
       const updated = await tx.worldWorkspace.updateMany({ where: { userId, revision: row.revision }, data: { revision: next.revision, state: next as unknown as Prisma.InputJsonValue } });
       if (updated.count !== 1) throw conflict();
       const rows = result.memories ?? [];
-      validateMemories(rows, userId, people);
-      if (rows.length) await tx.memory.createMany({ data: rows.map(row => ({ ...row, type: "RELATIONSHIP_EVENT", status: "ACTIVE", createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt) })) });
+      if (rows.length) {
+        validateMemories(rows, userId, people);
+        await tx.memory.createMany({ data: rows.map(row => ({ ...row, type: "RELATIONSHIP_EVENT", status: "ACTIVE", createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt) })) });
+      }
       return next;
-    });
+    }, { maxWait: 10_000, timeout: 20_000 });
   }
 }
 

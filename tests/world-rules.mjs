@@ -68,8 +68,10 @@ for (const template of Object.values(maps.ROOM_TEMPLATES).filter(t => t.id !== "
 expectError(() => rules.applyAction(start, { kind: "origin", itemId: "stone", x: 2, y: 2 }), "world_not_awake");
 expectError(() => rules.applyAction(start, { kind: "shift", objectId: "cabin-1", x: 1, y: 1 }), "world_not_awake");
 
-// 4. 原物 keeps making stones (never refuses for lack of one) and refuses an occupied tile.
-const awoken = rules.applyAction(start, { kind: "awaken", ability: "origin" });
+// 4. 原物 requires reaching the station first; once awakened it keeps making stones and refuses occupied tiles.
+expectError(() => rules.applyAction(start, { kind: "awaken", ability: "origin" }), "world_awaken_locked");
+const inStationOnce = rules.enterTemplate(rules.enterTemplate(start, "station"), "cabin");
+const awoken = rules.applyAction(inStationOnce, { kind: "awaken", ability: "origin" });
 assert.equal(awoken.inventory.stone, 1, "awakening leaves one sample stone in hand");
 const built = rules.applyAction(awoken, { kind: "origin", itemId: "stone", x: 2, y: 2 });
 assert.equal(built.inventory.stone, 1, "原物 does not spend the held stone");
@@ -104,7 +106,7 @@ const originBridge = rules.applyAction(
 assert.equal(originBridge.inventory.stone, 1, "a stone raised into the water does not touch the hand");
 assert.equal(rules.move(at(originBridge, 4, 6), "up").moved, true, "a stone dropped into the water is a crossing");
 assert.equal(originBridge.objects.find(o => o.x === 4 && o.y === 5).state, "bridge");
-expectError(() => rules.applyAction(rules.applyAction(start, { kind: "awaken", ability: "origin" }), { kind: "awaken", ability: "origin" }), "world_conflict");
+expectError(() => rules.applyAction(rules.applyAction(inStationOnce, { kind: "awaken", ability: "origin" }), { kind: "awaken", ability: "origin" }), "world_conflict");
 
 // 5. A reported step also walks over a bridge, not into the water.
 const stationStart = rules.enterTemplate(start, "station");
@@ -123,7 +125,7 @@ const intoWater = rules.applyAction(at(bridged, 4, 7), { kind: "path", steps: [
 assert.equal(intoWater.y, 4, "the bridge carries the path across the water");
 
 // 6. 挪移 keeps the object id, and a bridge opens the station water crossing.
-let shifted = rules.applyAction(rules.applyAction(start, { kind: "awaken", ability: "shift" }), { kind: "shift", objectId: "cabin-1", x: 2, y: 3 });
+let shifted = rules.applyAction(rules.applyAction(inStationOnce, { kind: "awaken", ability: "shift" }), { kind: "shift", objectId: "cabin-1", x: 2, y: 3 });
 assert.equal(shifted.objects.find(o => o.id === "cabin-1").x, 2);
 assert.equal(shifted.objects.find(o => o.id === "cabin-1").y, 3);
 
@@ -170,10 +172,14 @@ assert.equal(lampInPlaza.inventory.fixed_lamp ?? 0, 0, "the lamp leaves the hand
 assert.ok(lampInPlaza.objects.some(o => o.itemId === "fixed_lamp" && o.roomId === "room-plaza" && o.x === stand.x && o.y === stand.y));
 const toHill = rules.move(at(lampInPlaza, 7, 1), "up");
 assert.equal(toHill.state.roomId, "room-hill", "a lamp standing on the plaza opens the hill gate");
-// The hill came in by its north wall (the plaza's gate), so the way back is the
-// door you came through, and the hill's other door is the path into the region.
-assert.equal(rules.move(at(toHill.state, 7, 1), "up").state.roomId, "room-plaza", "the hill leads back to the plaza");
-assert.equal(rules.move(at(toHill.state, 9, 4), "right").state.roomId, "room-oldcity", "the hill path opens the region");
+assert.deepEqual([toHill.state.x, toHill.state.y], [6, 8], "entering the hill from the north gate lands at its south entrance");
+assert.equal(toHill.state.facing, "up", "entering from the south faces north into the hill");
+// The hill's south gate returns to the plaza's north edge (facing south/down into the plaza),
+// and the hill's east arch on the outer wall opens onto the free-exploration region.
+const backToPlaza = rules.move(at(toHill.state, 6, 8), "down");
+assert.equal(backToPlaza.state.roomId, "room-plaza", "the hill's south door leads back to the plaza");
+assert.equal(backToPlaza.state.facing, "down", "returning from the north faces south into the plaza");
+assert.equal(rules.move(at(toHill.state, 10, 4), "right").state.roomId, "room-oldcity", "the hill's east arch opens the region");
 
 // 10. The old street's gap can be bridged with a stone, keeping its id.
 const gap = maps.STREET_GAP_TILE;
@@ -284,8 +290,8 @@ assert.equal(outOfTurns.roomId, "room-cabin");
 assert.match(outOfTurns.encounter.log.at(-1), /步数用完/);
 
 // A crafted table unlocks a meal only after placement and only for a present person.
-let home = rules.awaken(rules.enterTemplate(start, "station"), "craft");
-home = rules.applyAction(home, { kind: "salvage", objectId: "station-crate-10-3" });
+let home = rules.applyAction(rules.enterTemplate(start, "station"), { kind: "salvage", objectId: "station-crate-10-3" });
+home = rules.awaken(home, "craft");
 assert.throws(() => rules.applyAction(home, { kind: "salvage", objectId: "station-crate-10-3" }));
 home = rules.enterTemplate(home, "cabin");
 home = rules.applyAction(home, { kind: "room:create", name: "听雨间" });
@@ -308,8 +314,8 @@ for (const template of Object.values(atlas.AREAS)) {
   assert.ok(template.grid.every(row => row.length === width), template.id);
 }
 
-// 15. Catalogue exposes the four world abilities alongside the original two.
-assert.deepEqual(Object.keys(types.WORLD_ABILITIES), ["origin", "shift", "craft", "leap"]);
+// 15. Catalogue exposes the five world abilities alongside the original two.
+assert.deepEqual(Object.keys(types.WORLD_ABILITIES), ["origin", "shift", "craft", "leap", "verdant", "keen_ear", "snatch"]);
 assert.equal(types.isWorldAbility("craft"), true);
 assert.equal(types.isWorldAbility("leap"), true);
 assert.equal(types.isWorldAbility("toString"), false);

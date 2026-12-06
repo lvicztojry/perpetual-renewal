@@ -305,6 +305,71 @@ a { color: var(--gold-bright); text-decoration-thickness: 1px; text-underline-of
 
 .person__tagline { margin: 0; font-size: 14px; color: var(--ink-soft); }
 
+/* ---------- 指引、场景与像素终焉之地 ---------- */
+
+.guide-body {
+  display: grid;
+  gap: 28px;
+  max-width: 62ch;
+}
+
+.guide-figure {
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  overflow: hidden;
+}
+
+.guide-figure img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.guide-figure figcaption {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.pillars,
+.world-grid {
+  display: grid;
+  gap: 0 clamp(24px, 5vw, 64px);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 760px) {
+  .pillars,
+  .world-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.pillar,
+.world-card {
+  padding: 22px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pillar h3,
+.world-card h3 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: .1em;
+  color: var(--gold-pale);
+}
+
+.pillar p,
+.world-card p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.95;
+  color: var(--ink-soft);
+}
+
 /* ---------- 能力 ---------- */
 
 .abilities {
@@ -320,6 +385,24 @@ a { color: var(--gold-bright); text-decoration-thickness: 1px; text-underline-of
   .ability + .ability { border-left: 1px solid var(--line-soft); padding-left: clamp(24px, 4vw, 48px); }
   .ability { border-bottom: 0; padding-bottom: 0; }
 }
+
+.abilities--world {
+  margin-top: 32px;
+  gap: 0 clamp(24px, 4vw, 48px);
+}
+@media (min-width: 760px) {
+  .abilities--world { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .abilities--world .ability {
+    border-left: 0;
+    border-bottom: 1px solid var(--line-soft);
+    padding: 24px 0;
+  }
+  .abilities--world .ability + .ability {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+.abilities--world .ability__name { font-size: 20px; }
 
 .ability__name {
   margin: 0 0 6px;

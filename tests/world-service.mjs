@@ -53,10 +53,12 @@ assert.equal(first.world.revision, 1);
 const second = await world.read("alice");
 assert.equal(second.created, false);
 
-// 2. Idempotent action ids: a retried submit returns the stored outcome.
-const awaken = await world.act("alice", { actionId: "a1", revision: 1, action: { kind: "awaken", ability: "origin" } });
+// 2. Step out to station to meet the awakening prerequisite, then test idempotent action ids.
+const stepped = await world.act("alice", { actionId: "a0", revision: 1, action: { kind: "move", dir: "down" } });
+assert.equal(stepped.world.roomId, "room-station");
+const awaken = await world.act("alice", { actionId: "a1", revision: stepped.world.revision, action: { kind: "awaken", ability: "origin" } });
 assert.equal(awaken.world.abilities.includes("origin"), true);
-const replay = await world.act("alice", { actionId: "a1", revision: 1, action: { kind: "awaken", ability: "origin" } });
+const replay = await world.act("alice", { actionId: "a1", revision: stepped.world.revision, action: { kind: "awaken", ability: "origin" } });
 assert.equal(replay.replayed, true);
 assert.equal(replay.world.revision, awaken.world.revision);
 
@@ -176,18 +178,18 @@ ctx.renewalWorldStore.set("carol", {
     error => error.code !== "world_invalid",
     "the far corner passed request validation and was judged by the rules"
   );
-  // One tile past the grid is rejected while parsing, before any rule runs.
-  await fails(() => world.act("carol", { actionId: "region-over", revision: awoken.world.revision, action: { kind: "origin", itemId: "stone", x: 72, y: 0 } }), 400);
-  // The parser's step cap is 128. A 128-step list is accepted and then judged by
-  // the rules; a 129-step list is refused while parsing.
-  const steps = Array.from({ length: 128 }, (_, index) => ({ x: index % 2 ? 5 : 6, y: 22, facing: index % 2 ? "left" : "right" }));
+  // One tile past the largest grid is rejected while parsing, before any rule runs.
+  await fails(() => world.act("carol", { actionId: "region-over", revision: awoken.world.revision, action: { kind: "origin", itemId: "stone", x: 84, y: 0 } }), 400);
+  // The parser's step cap is 160. A 160-step list is accepted and then judged by
+  // the rules; a 161-step list is refused while parsing.
+  const steps = Array.from({ length: 160 }, (_, index) => ({ x: index % 2 ? 5 : 6, y: 22, facing: index % 2 ? "left" : "right" }));
   const long = world.act("carol", { actionId: "region-long", revision: awoken.world.revision, action: { kind: "path", steps } });
-  await long.then(() => undefined, error => assert.notEqual(error.code, "world_invalid", "128 steps reach the rules, not the parser"));
-  await fails(() => world.act("carol", { actionId: "region-too-long", revision: awoken.world.revision, action: { kind: "path", steps: Array.from({ length: 129 }, () => ({ x: 5, y: 22, facing: "up" })) } }), 400);
+  await long.then(() => undefined, error => assert.notEqual(error.code, "world_invalid", "160 steps reach the rules, not the parser"));
+  await fails(() => world.act("carol", { actionId: "region-too-long", revision: awoken.world.revision, action: { kind: "path", steps: Array.from({ length: 161 }, () => ({ x: 5, y: 22, facing: "up" })) } }), 400);
 }
 
 // 10. Determinism: the same action sequence yields the same rules state.
-const a = rules.createInitialWorld("x"), b = rules.createInitialWorld("x");
+const a = rules.enterTemplate(rules.createInitialWorld("x"), "station"), b = rules.enterTemplate(rules.createInitialWorld("x"), "station");
 const seq = [{ kind: "awaken", ability: "origin" }, { kind: "origin", itemId: "stone", x: 3, y: 3 }];
 const run = state => seq.reduce((acc, action) => rules.applyAction(acc, action), state);
 assert.deepEqual(

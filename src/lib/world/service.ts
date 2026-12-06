@@ -1,12 +1,14 @@
-import { generateWorldReply, worldMemoryText } from "./generation";
+import { generateWorldReply, validateActorAction, worldMemoryText } from "./generation";
 import type { MemoryRecord } from "@/lib/renewal/types";
 import { publicWorld, newWorldShell, type WorldRepository } from "./repository";
 import { createWorldRepository } from "./repository";
-import { WorldError, applyAction, conflict, createInitialWorld, missing, normalizeWorld, type WorldAction } from "./rules";
+import { WorldError, applyAction, applyActorAction, conflict, createInitialWorld, missing, normalizeWorld, parseLocalActorIntent, type WorldAction } from "./rules";
 import { randomUUID } from "node:crypto";
 import type { StoredWorld, WorldAbilityId, WorldTalkTurn } from "./types";
 import { isWorldAbility } from "./types";
 import { AREA_BOUNDS, MAX_PATH_STEPS } from "./atlas";
+import { deriveCompanionTraits, isCompanionTrait } from "./traits";
+import { vignetteById } from "./vignettes";
 import { failure, integer, list, object, revision, text } from "./validation";
 
 const TALK_LEASE_MS = 90_000;
@@ -30,7 +32,15 @@ export class WorldService {
   }
 
   async people(userId: string) {
-    return (await this.repository.people(userId)).map(p => ({ id: p.id, name: p.name, speakingStyle: p.speakingStyle }));
+    return (await this.repository.people(userId)).map(p => ({
+      id: p.id,
+      name: p.name,
+      speakingStyle: p.speakingStyle,
+      personality: p.personality,
+      background: p.background,
+      relationshipKind: p.relationshipKind,
+      customKind: p.customKind
+    }));
   }
 
   /**
@@ -41,21 +51,46 @@ export class WorldService {
     const input = object(value), actionId = text(input.actionId, 128), rev = revision(input.revision);
     const action = parseAction(input.action);
     let replayed = false;
+    const needsPeople = action.kind === "invite" || action.kind === "meal" || action.kind === "actor:action" || action.kind === "trait:set" || action.kind === "vignette:trigger";
+    const loadPeople = needsPeople || action.kind === "zodiac:start";
     const result = await this.repository.mutate(userId, (world, people) => {
       if (world.lastActionId === actionId || world.actionLog?.some(item => item.actionId === actionId)) { replayed = true; return { world }; }
       if (world.revision !== rev) throw conflict();
-      if ((action.kind === "invite" || action.kind === "meal") && !people.some(p => p.id === action.companionId && p.userId === userId)) throw missing();
-      const next = applyAction(normalizeWorld(world), action) as StoredWorld;
+      if (needsPeople && !people.some(p => p.id === action.companionId && p.userId === userId)) throw missing();
+      let resolvedAction = action;
+      if (action.kind === "vignette:trigger") {
+        const person = people.find(p => p.id === action.companionId && p.userId === userId);
+        const vignette = vignetteById(action.vignetteId);
+        if (person && vignette) {
+          const profile = deriveCompanionTraits(person, world.companionTraits?.[person.id]);
+          const matched = profile.primary === vignette.preferredTrait || profile.secondary === vignette.preferredTrait;
+          resolvedAction = { ...action, companionName: person.name, matched };
+        }
+      } else if (action.kind === "zodiac:start") {
+        const presentActor =
+          world.actors.find(a => a.roomId === world.roomId && a.mode === "follow") ??
+          world.actors.find(a => a.roomId === world.roomId);
+        const targetId = action.companionId ?? presentActor?.companionId;
+        const person = targetId ? people.find(p => p.id === targetId && p.userId === userId) : null;
+        if (person && world.actors.some(a => a.companionId === person.id && a.roomId === world.roomId)) {
+          const profile = deriveCompanionTraits(person, world.companionTraits?.[person.id]);
+          resolvedAction = { ...action, companionId: person.id, companionName: person.name, companionTrait: profile.primary };
+        } else {
+          resolvedAction = { kind: "zodiac:start", gameId: action.gameId };
+        }
+      }
+      const next = applyAction(normalizeWorld(world), resolvedAction) as StoredWorld;
       next.lastActionId = actionId;
       next.actionLog = [...(world.actionLog ?? []), { actionId, kind: action.kind, at: new Date().toISOString() }].slice(-50);
       return { world: next };
-    });
+    }, { withPeople: loadPeople });
     return { world: publicWorld(result), replayed };
   }
 
   /** Save one turn and claim the provider call before leaving the transaction. */
   async talk(userId: string, value: unknown) {
     const input = object(value), companionId = text(input.companionId, 128), content = text(input.content, 500), rev = revision(input.revision), actionId = text(input.actionId, 128);
+    const remote = input.remote === true;
     const people = await this.repository.people(userId);
     const person = people.find(p => p.id === companionId && p.userId === userId);
     if (!person) throw missing();
@@ -69,30 +104,55 @@ export class WorldService {
       }
       if (!prior && world.revision !== rev) throw conflict();
       const roomId = prior?.roomId ?? world.roomId;
-      if (!world.actors.some(a => a.companionId === companionId && a.roomId === roomId)) {
+      if (!remote && !world.actors.some(a => a.companionId === companionId && a.roomId === roomId)) {
         throw new WorldError(403, "world_not_invited", "这位人物还没有来到这里。");
       }
       if (!prior) world.events.push({ id: randomUUID(), at: new Date().toISOString(), kind: "talked", text: `你：${content}`, roomId, companionIds: [companionId] });
       const turn: WorldTalkTurn = { actionId, roomId, content, companionId, attemptId, startedAt: Date.now(), status: "pending" };
       world.talkTurns = [...(world.talkTurns ?? []).filter(item => item.actionId !== actionId), turn];
       return { world };
-    });
+    }, { withPeople: false });
     const turn = saved.talkTurns!.find(item => item.actionId === actionId)!;
     if (turn.status === "done") return { world: publicWorld(saved), reply: turn.reply };
-    const generated = await this.generate(userId, { ...saved, roomId: turn.roomId }, person, content).catch(() => null);
+    const generated = await this.generate(userId, { ...saved, roomId: turn.roomId }, person, content, {}, { remote }).catch(() => null);
+    let executedAction: ReturnType<typeof validateActorAction> = null;
     const final = await this.repository.mutate(userId, (world, currentPeople) => {
       const pending = world.talkTurns?.find(item => item.actionId === actionId && item.attemptId === attemptId);
       if (!pending || !currentPeople.some(p => p.id === companionId)) throw missing();
       if (!generated) { pending.status = "failed"; return { world }; }
-      pending.status = "done";
-      pending.reply = { companionId, name: person.name, content: generated.content };
+      const desiredAction = generated.action !== undefined ? generated.action : parseLocalActorIntent(content);
+      let nextWorld = world;
+      let actionNarration = "";
+      if (desiredAction) {
+        const outcome = applyActorAction(normalizeWorld(world), companionId, desiredAction);
+        if (outcome.applied) {
+          nextWorld = { ...world, ...outcome.state };
+          executedAction = desiredAction;
+          if (outcome.effectText && !generated.narration) actionNarration = `${person.name}${outcome.effectText}`;
+        }
+      }
+      const nextPending = nextWorld.talkTurns?.find(item => item.actionId === actionId && item.attemptId === attemptId);
+      if (nextPending) {
+        nextPending.status = "done";
+        nextPending.reply = { companionId, name: person.name, content: generated.content };
+      }
       const entry = { at: new Date().toISOString(), kind: "talked" as const, roomId: pending.roomId, companionIds: [companionId] };
-      world.events.push({ ...entry, id: randomUUID(), text: `${person.name}：${generated.content}` });
-      if (generated.narration) world.events.push({ ...entry, id: randomUUID(), text: generated.narration });
-      return { world };
-    });
+      nextWorld.events.push({ ...entry, id: randomUUID(), text: `${person.name}：${generated.content}` });
+      const finalNarration = generated.narration || actionNarration;
+      if (finalNarration) nextWorld.events.push({ ...entry, id: randomUUID(), text: finalNarration });
+      return { world: nextWorld };
+    }, { withPeople: true });
     if (!generated) throw failure();
-    return { world: publicWorld(final), reply: { companionId, name: person.name, content: generated.content } };
+    return {
+      world: publicWorld(final),
+      reply: {
+        companionId,
+        name: person.name,
+        content: generated.content,
+        ...(generated.narration ? { narration: generated.narration } : {}),
+        ...(executedAction ? { action: executedAction } : {})
+      }
+    };
   }
 
   /** Only explicitly confirmed events become long-term memory, and only for real participants. */
@@ -143,6 +203,11 @@ function parseAction(value: unknown): WorldAction {
       return { kind: "awaken", ability: row.ability as WorldAbilityId };
     }
     case "origin": return { kind: "origin", itemId: "stone", x: integer(row.x, 0, maxX), y: integer(row.y, 0, maxY) };
+    case "origin:material": {
+      const itemId = row.itemId === "timber" ? "timber" : row.itemId === "stone" ? "stone" : null;
+      if (!itemId) throw invalidInput();
+      return { kind: "origin:material", itemId };
+    }
     case "shift": return { kind: "shift", objectId: text(row.objectId, 128), x: integer(row.x, 0, maxX), y: integer(row.y, 0, maxY) };
     case "pick": return { kind: "pick", objectId: text(row.objectId, 128) };
     case "place": return { kind: "place", itemId: text(row.itemId, 64), x: integer(row.x, 0, maxX), y: integer(row.y, 0, maxY) };
@@ -152,17 +217,57 @@ function parseAction(value: unknown): WorldAction {
     }
     case "repair": return { kind: "repair", objectId: text(row.objectId, 128) };
     case "invite": return { kind: "invite", companionId: text(row.companionId, 128) };
+    case "actor:action": {
+      const actorAction = validateActorAction(row.actorAction);
+      if (!actorAction) throw invalidInput();
+      return { kind: "actor:action", companionId: text(row.companionId, 128), actorAction };
+    }
     case "room:create": return { kind: "room:create", name: text(row.name, 32) };
     case "room:visit": return { kind: "room:visit", roomId: text(row.roomId, 128) };
     case "salvage": return { kind: "salvage", ...(row.objectId === undefined ? {} : { objectId: text(row.objectId, 128) }) };
     case "craft:table": return { kind: "craft:table" };
+    case "craft:item": {
+      if (row.itemId !== "fence" && row.itemId !== "lantern_post" && row.itemId !== "flower_box") throw invalidInput();
+      return { kind: "craft:item", itemId: row.itemId };
+    }
+    case "verdant": return { kind: "verdant", x: integer(row.x, 0, maxX), y: integer(row.y, 0, maxY) };
     case "meal": return { kind: "meal", companionId: text(row.companionId, 128) };
     case "remember": return { kind: "remember", eventId: text(row.eventId, 128) };
     case "anchor:light": return { kind: "anchor:light", anchorId: text(row.anchorId, 64) };
     case "leap": return { kind: "leap", anchorId: text(row.anchorId, 64) };
+    case "resident:summon": return { kind: "resident:summon", residentId: text(row.residentId, 64) };
+    case "ally:meet": return { kind: "ally:meet", allyId: text(row.allyId, 64) };
+    case "ally:select": return { kind: "ally:select", allyId: row.allyId === null ? null : text(row.allyId, 64) };
+    case "trait:set": {
+      if (!isCompanionTrait(row.primary)) throw invalidInput();
+      if (row.secondary !== undefined && !isCompanionTrait(row.secondary)) throw invalidInput();
+      return {
+        kind: "trait:set",
+        companionId: text(row.companionId, 128),
+        primary: row.primary,
+        ...(row.secondary ? { secondary: row.secondary } : {})
+      };
+    }
+    case "vignette:trigger": return {
+      kind: "vignette:trigger",
+      vignetteId: text(row.vignetteId, 64),
+      companionId: text(row.companionId, 128)
+    };
     case "encounter:start": return { kind: "encounter:start" };
     case "encounter:leave": return { kind: "encounter:leave" };
     case "encounter:move": return { kind: "encounter:move", dir: direction(row.dir) };
+    case "zodiac:start": return {
+      kind: "zodiac:start",
+      gameId: text(row.gameId, 64),
+      ...(row.companionId ? { companionId: text(row.companionId, 128) } : {})
+    };
+    case "zodiac:choice": return { kind: "zodiac:choice", choiceId: text(row.choiceId, 64) };
+    case "zodiac:echo": {
+      if (!isWorldAbility(row.ability)) throw invalidInput();
+      return { kind: "zodiac:echo", ability: row.ability as WorldAbilityId };
+    }
+    case "zodiac:assist": return { kind: "zodiac:assist" };
+    case "zodiac:leave": return { kind: "zodiac:leave" };
     default: throw invalidInput();
   }
 }

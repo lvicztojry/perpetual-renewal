@@ -31,6 +31,7 @@ export type WorldDoor = {
   requires?: {
     itemId?: string;
     ability?: WorldAbilityId;
+    clearedGame?: string;
     onTile?: { x: number; y: number; templateId?: string };
   };
   /** Readable refusal when the gate is not met. */
@@ -179,7 +180,7 @@ export const ROOM_TEMPLATES: Record<WorldRoomTemplate["id"], WorldRoomTemplate> 
       {
         // The lamp on the stand is checked in the plaza, wherever the player now
         // stands: a door that waits for a milestone should not demand the walk back.
-        x: 7, y: 0, to: "hill", entry: { x: 7, y: 1 },
+        x: 7, y: 0, to: "hill", entry: { x: 6, y: 8 },
         requires: { itemId: "fixed_lamp", onTile: { ...PLAZA_LAMP_STAND, templateId: "plaza" } },
         lockedHint: "北面的山门摸黑推不开。把修好的灯放到广场中央的灯座上，再试一次。"
       },
@@ -193,27 +194,27 @@ export const ROOM_TEMPLATES: Record<WorldRoomTemplate["id"], WorldRoomTemplate> 
     name: "后山草坡",
     tease: "能看见整座旧城的坡",
     grid: [
-      "#######D####",
-      "#....cc....#",
-      "#..,,cc,,..#",
+      "############",
+      "#..,,,,,,..#",
+      "#.,,,,,,,..#",
+      "#.,,~cc,,,.#",
+      "#.,,~ccccccD",
       "#.,,,cc,,,.#",
-      "#.,,,~~,,,D#",
-      "#.,,,~~,,,.#",
-      "#.,,,cc,,,.#",
+      "#..,,cc,,..#",
       "#..,,cc,,..#",
       "#....cc....#",
-      "############"
+      "######D#####"
     ],
     spawns: [
       { itemId: "stone", x: 9, y: 7, state: "on-floor" },
       { itemId: "bench", x: 2, y: 2, state: "on-floor" }
     ],
     crossings: [],
-    // The plaza's north gate is the door you came in by (north wall), so the way
-    // on is the east door: the hill path down into the free-exploration region.
+    // You walk north out of the plaza, so you arrive at the south gate of the hill;
+    // the cobble path winds up the slope and opens east through an arch into oldcity.
     doors: [
-      { x: 7, y: 0, to: "plaza", entry: { x: 7, y: 1 } },
-      { x: 10, y: 4, to: "oldcity", entry: { x: 68, y: 20 }, art: "door" }
+      { x: 6, y: 9, to: "plaza", entry: { x: 7, y: 1 } },
+      { x: 11, y: 4, to: "oldcity", entry: { x: 68, y: 20 }, art: "arch" }
     ],
     entry: { x: 6, y: 8 }
   },

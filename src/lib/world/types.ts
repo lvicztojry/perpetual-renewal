@@ -3,13 +3,19 @@
  * The renderer only reads this shape; every mutation goes through `rules.ts`.
  */
 
-export type WorldAbilityId = "origin" | "shift" | "craft" | "leap";
+import type { CompanionTraitId, CompanionTraitOverride } from "./traits";
+import type { ZodiacGameSession } from "./zodiac-games";
+
+export type WorldAbilityId = "origin" | "shift" | "craft" | "leap" | "verdant" | "keen_ear" | "snatch";
 
 export const WORLD_ABILITIES: Record<WorldAbilityId, { name: string; description: string }> = {
-  origin: { name: "原物", description: "在空地凭空造出石块，用不完" },
-  shift: { name: "挪移", description: "让已有的东西换个位置" },
-  craft: { name: "巧物", description: "看懂结构之后，把东西修好" },
-  leap: { name: "跃迁", description: "从点亮过的锚点之间一步跨过去" }
+  origin: { name: "原物", description: "凭空造出石块、旧木料等基础原料，也可铺过浅水与断路" },
+  shift: { name: "挪移", description: "隔空挪动地图上的物件，可把桥板或石块铺过水沟与断路" },
+  craft: { name: "巧物", description: "看懂结构后修理坏物件，或消耗原料打造路灯、篱笆与木桌" },
+  leap: { name: "跃迁", description: "在任意位置发动，一步跨到已点亮的传送锚点" },
+  verdant: { name: "茂木", description: "在灰烬与荒地上催生青草、野花与绿树，逐步复苏终焉之地" },
+  keen_ear: { name: "灵闻", description: "感知异常回响与谎言破绽，在欺诈关卡中辨别真假发言" },
+  snatch: { name: "探囊", description: "隔空取物：大地图远距拾取，并在寻找/逃脱关卡直接取出封锁物" }
 };
 
 /** The bell captions already registered for these abilities. */
@@ -17,7 +23,10 @@ export const ABILITY_INTRO_KIND: Record<WorldAbilityId, string> = {
   origin: "origin",
   shift: "shift",
   craft: "craft",
-  leap: "leap"
+  leap: "leap",
+  verdant: "verdant",
+  keen_ear: "keen_ear",
+  snatch: "snatch"
 };
 
 export function isWorldAbility(value: unknown): value is WorldAbilityId {
@@ -37,7 +46,10 @@ export type WorldItemId =
   | "crafted_table"
   | "shelf"
   | "bed"
-  | "bench";
+  | "bench"
+  | "fence"
+  | "lantern_post"
+  | "flower_box";
 
 export const ITEM_LABELS: Record<string, string> = {
   stone: "石块",
@@ -51,7 +63,10 @@ export const ITEM_LABELS: Record<string, string> = {
   crafted_table: "拼好的木桌",
   shelf: "木架",
   bed: "床",
-  bench: "长椅"
+  bench: "长椅",
+  fence: "木篱笆",
+  lantern_post: "暖光路灯",
+  flower_box: "花木箱"
 };
 
 export function itemLabel(itemId: string): string {
@@ -77,17 +92,32 @@ export type WorldRoom = {
   createdAt: string;
 };
 
+export type WorldActorEmote = "heart" | "note" | "dots" | "spark";
+
+export type WorldActorAction =
+  | { type: "come_here" }
+  | { type: "follow" }
+  | { type: "stay" }
+  | { type: "move_to"; target: string }
+  | { type: "meal" }
+  | { type: "emote"; emote: WorldActorEmote }
+  | { type: "leave" };
+
 export type WorldActor = {
   companionId: string;
   roomId: string;
   x: number;
   y: number;
+  /** Persistent companion posture: stays put or follows the player across tiles & rooms. */
+  mode?: "stay" | "follow";
+  /** Last facing direction for sprite rendering. */
+  facing?: "up" | "down" | "left" | "right";
 };
 
 export type WorldEvent = {
   id: string;
   at: string;
-  kind: "awakened" | "built" | "shifted" | "repaired" | "invited" | "talked" | "meal" | "remembered" | "encounter" | "anchor" | "leapt";
+  kind: "awakened" | "built" | "shifted" | "repaired" | "invited" | "talked" | "meal" | "remembered" | "encounter" | "anchor" | "leapt" | "resident" | "vignette" | "zodiac";
   text: string;
   /** Present when a companion took part, so a memory can name real participants. */
   companionIds?: string[];
@@ -126,6 +156,27 @@ export type WorldState = {
    * are, so a save written by a later build survives a rollback.
    */
   anchors: string[];
+  /**
+   * Ground tiles restored by 「茂木」, keyed by `${roomId}:${x},${y}`.
+   * Stages progress from barren ash -> grass -> flower -> tree.
+   */
+  restoredTiles?: Record<string, "grass" | "flower" | "tree">;
+  /** Resident NPC ids summoned into restored areas via 「生生不息」. */
+  residents?: string[];
+  /** Pixel-world-only met ally ids (never mixed into chat Companions). */
+  metAllies?: string[];
+  /** Currently accompanying pixel-world-only ally id, if any. */
+  activeAllyId?: string | null;
+  /** Optional player overrides for each companion's exploration trait focus. */
+  companionTraits?: Record<string, CompanionTraitOverride>;
+  /** Completed companion exploration vignette ids. */
+  completedVignettes?: string[];
+  /** Collected 「道」 tokens from Zodiac trials. */
+  dao?: number;
+  /** Cleared Twelve Zodiac trial ids. */
+  clearedGames?: string[];
+  /** Active Zodiac trial session, if any. */
+  zodiacGame?: ZodiacGameSession | null;
   /** Explicit confirmations only; a scene is never remembered automatically. */
   rememberedEventIds: string[];
   encounter: WorldEncounter | null;
