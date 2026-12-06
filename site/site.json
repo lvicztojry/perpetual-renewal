@@ -1,24 +1,24 @@
 {
   "url": "https://perpetual-renewal.netlify.app",
   "repo": "https://github.com/lvicztojry/perpetual-renewal",
-  "version": "0.2.0",
-  "downloadNotice": "测试安装包公开提供，所有人都可以下载。当前公开安装包为 {{version}}；包含场景共处、余念安引导 v2 与像素终焉之地的新版 Windows / Android 安装包将在本轮开发收尾后同步上架。升级前建议先创建客户端内部备份，并另行导出需要保留的资料。",
+  "version": "0.3.0",
+  "downloadNotice": "测试版 {{version}} 已开放下载，包含像素终焉之地、场景共处和余念安的新手指引。覆盖升级前可在原客户端创建内部备份，并另行导出需要保留的资料。",
   "downloads": {
     "windows": {
       "label": "Windows",
       "requirement": "Windows 10 及以上 · x64",
-      "file": "renewal-0.2.0-windows-x64-setup.exe",
-      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.2.0/renewal-0.2.0-windows-x64-setup.exe",
-      "size": 12742712,
-      "sha256": "d19b865f43d66962b5e10038cd4d4680d027292b2d804ef4ee8f07e63a001b91"
+      "file": "renewal-0.3.0-windows-x64-setup.exe",
+      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.3.0/renewal-0.3.0-windows-x64-setup.exe",
+      "size": 12870347,
+      "sha256": "7d2f5e17c8eb159bbf90fb19fd1f685525ce0021610d00d5ac102ba429d17cd2"
     },
     "android": {
       "label": "Android",
       "requirement": "Android 8 及以上 · ARM64",
-      "file": "renewal-0.2.0-arm64.apk",
-      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.2.0/renewal-0.2.0-arm64.apk",
-      "size": 31186423,
-      "sha256": "c1dd63b22b2bdea3d55738924674c846c79d52bc30702eb0d2b93b5b620f1416"
+      "file": "renewal-0.3.0-arm64.apk",
+      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.3.0/renewal-0.3.0-arm64.apk",
+      "size": 31501815,
+      "sha256": "c1fad8d31eec2d885f901e6f2ba43db40b41faa4cfd82b768df000e04a0d3829"
     },
     "web": {
       "label": "网页版",

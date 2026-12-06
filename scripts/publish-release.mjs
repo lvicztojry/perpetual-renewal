@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -117,7 +117,7 @@ if (!release) {
 }
 
 function verifyAsset(asset, platform, file) {
-  if (asset.state !== "uploaded" || asset.size !== readFileSync(file).length || asset.digest !== `sha256:${checksums[platform]}`) {
+  if (!asset || asset.state !== "uploaded" || asset.size !== statSync(file).size || asset.digest !== `sha256:${checksums[platform]}`) {
     throw new Error(`GitHub 附件校验失败：${basename(file)}`);
   }
 }
@@ -145,7 +145,6 @@ for (const [platform, file] of Object.entries(files)) {
   const asset = await response.json();
   verifyAsset(asset, platform, file);
   console.log(`已上传 ${platform}: ${asset.name} ${(asset.size / 1048576).toFixed(1)}MB`);
-  console.log(`  下载地址 ${asset.browser_download_url}`);
 }
 
 if (release.draft) {
@@ -156,4 +155,11 @@ if (release.draft) {
   });
 }
 
-console.log(`\nRelease 页面：${release.html_url}`);
+const published = await api(`/repos/${slug}/releases/${release.id}`);
+for (const [platform, file] of Object.entries(files)) {
+  const asset = published.assets.find(item => item.name === basename(file));
+  verifyAsset(asset, platform, file);
+  console.log(`${platform} 下载地址 ${asset.browser_download_url}`);
+}
+
+console.log(`\nRelease 页面：${published.html_url}`);
