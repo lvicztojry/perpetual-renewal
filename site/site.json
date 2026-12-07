@@ -1,24 +1,24 @@
 {
   "url": "https://perpetual-renewal.netlify.app",
   "repo": "https://github.com/lvicztojry/perpetual-renewal",
-  "version": "0.3.0",
-  "downloadNotice": "测试版 {{version}} 已开放下载，包含像素终焉之地、场景共处和余念安的新手指引。覆盖升级前可在原客户端创建内部备份，并另行导出需要保留的资料。",
+  "version": "0.4.0",
+  "downloadNotice": "测试版 {{version}} 已开放下载。探索青龙舆图，在酉鸡的三拍玻璃房里单机练习，或与好友分工合作。安装版可连接同一个 Web 服务，也可下载网页版自托管部署包。",
   "downloads": {
     "windows": {
       "label": "Windows",
       "requirement": "Windows 10 及以上 · x64",
-      "file": "renewal-0.3.0-windows-x64-setup.exe",
-      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.3.0/renewal-0.3.0-windows-x64-setup.exe",
-      "size": 12870347,
-      "sha256": "7d2f5e17c8eb159bbf90fb19fd1f685525ce0021610d00d5ac102ba429d17cd2"
+      "file": "renewal-0.4.0-windows-x64-setup.exe",
+      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-0.4.0-windows-x64-setup.exe",
+      "size": 13123517,
+      "sha256": "29e6ec7d51d64edcbdb536878da53ce4d82e47d626b2629cf51a1abd7e7d42d9"
     },
     "android": {
       "label": "Android",
       "requirement": "Android 8 及以上 · ARM64",
-      "file": "renewal-0.3.0-arm64.apk",
-      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.3.0/renewal-0.3.0-arm64.apk",
-      "size": 31501815,
-      "sha256": "c1fad8d31eec2d885f901e6f2ba43db40b41faa4cfd82b768df000e04a0d3829"
+      "file": "renewal-0.4.0-arm64.apk",
+      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-0.4.0-arm64.apk",
+      "size": 31751671,
+      "sha256": "41df61a7123ccf8a1d447a6bcb706163b447bc46ac629133b3656468b1ac5535"
     },
     "web": {
       "label": "网页版",
@@ -27,10 +27,10 @@
       "offlineLabel": "仅局域网",
       "url": "",
       "package": {
-        "url": "",
-        "file": "",
-        "size": null,
-        "sha256": "",
+        "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-web-0.4.0.tar.gz",
+        "file": "renewal-web-0.4.0.tar.gz",
+        "size": 8720872,
+        "sha256": "178d918401d40554a72a4ecc28a6502c784154a730e8ba4b7d9c3dfc37dbc6c9",
         "requirement": "自有主机 · Node.js、Docker Engine 和 Docker Compose 2.30.0 及以上 · HTTPS 域名和可用的 80、443 端口。",
         "note": "解压后按包内 README 初始化并填写 SMTP，之后运行 node deploy/up.mjs 启动。PostgreSQL 由部署包提供，模型 Key 由用户在设置页配置。"
       }

@@ -6,17 +6,17 @@
 
 应用版本：`0.4.0`。当前持续开发范围为 Web、Windows、Android，三端共用核心规则与界面。macOS、iOS、微信暂停扩展。介绍站与聊天应用分别构建、分别部署。
 
-公开下载版本：`0.3.0`。Windows x64 和 Android ARM64 已在 GitHub 公开测试发行，介绍页的下载配置使用该发行的链接和校验值。
+公开下载版本：`0.4.0`。Windows x64、Android ARM64 和 Web 自托管包已在 GitHub 公开测试发行。介绍站的下载配置使用该发行的链接和校验值。
 
 | 对象 | 当前进度 | 已核实的边界 |
 | --- | --- | --- |
 | 介绍站 | 已部署 Netlify：[公开介绍站](https://perpetual-renewal.netlify.app/) | 只展示项目、更新记录和下载入口，不运行聊天 API、账号或数据库 |
-| 应用 Web | 可本机及同 Wi-Fi 试用 | 未部署为公网聊天服务；手机通过电脑的局域网地址访问，电脑须开机运行 |
-| Windows | 0.3.0 x64 安装包已生成，真实程序像素世界保存和重载通过 | 安装向导及 Windows 旧版覆盖尚未实测，安装包未做 Authenticode 签名 |
-| Android | 0.3.0 ARM64 原签名包，模拟器从构建号 6 覆盖升级到 7 并恢复登录画面 | 一加 Ace 3 / ColorOS 16 和真实语音仍待实机复验 |
+| 应用 Web | 可本机及同 Wi-Fi 试用，公开 tar.gz 支持自托管 | 自托管服务由部署者运行，可供三端使用同一个 HTTPS 联机房间 |
+| Windows | 0.4.0 x64 安装包已公开，原生程序在 HTTPS 联机房间建房并出牌 | 安装向导及 Windows 旧版覆盖仍待实测，安装包未做 Authenticode 签名 |
+| Android | 0.4.0 ARM64 原签名安装包已公开。API 36 模拟器覆盖升级后加入 Windows 房间并完成三拍 | 一加 Ace 3 / ColorOS 16 和真实语音仍待实机复验 |
 | 账号互通 | 同一 Web 服务的浏览器间共用服务端账号数据 | 原生客户端账号和加密数据各自保存在设备，尚无自动跨设备同步 |
 
-发布下载及字节数、SHA-256 的配置唯一来源是 [site/site.json](../site/site.json)，当前对应 [公开测试 Release](https://github.com/lvicztojry/perpetual-renewal/releases/tag/v0.3.0)。版本日志唯一来源是 [release-notes.json](../src/lib/release-notes.json)，[DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) 为生成文件。此前的内部 0.3.0 包和语音修复包按历史记录归档。
+发布下载及字节数、SHA-256 的配置唯一来源是 [site/site.json](../site/site.json)，当前对应 [公开测试 Release](https://github.com/lvicztojry/perpetual-renewal/releases/tag/v0.4.0)。版本日志唯一来源是 [release-notes.json](../src/lib/release-notes.json)，[DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) 为生成文件。此前的包按历史记录归档。
 
 ## 已集成能力
 
@@ -68,8 +68,9 @@
 ### 兵器牌与三端联机 0.4.0（2026-12-08）
 
 - 联机授权专项检查覆盖一次性码、过期和撤销、跨端角色权限、HTTPS 反向代理，以及只给对应 Web 账号发放首通奖励。兵器牌规则回归覆盖耐力取胜、回收判罚、相邻拾石和棍的可选落点。
-- Windows 原生程序建房、锁牌，Android API 36 模拟器中的签名安装版用另一个授权账号加入并完成三拍。双方使用同一个隔离 HTTPS 服务。Android 同签名覆盖升级从版本 0.3.0、构建号 7 到 0.4.0、构建号 8。一加实体手机仍待复验。
+- Windows 原生程序建房、锁牌，Android API 36 模拟器中的签名安装版用另一个授权账号加入并完成三拍。双方使用同一个隔离 HTTPS 服务。Android 同签名覆盖升级从版本 0.3.0、构建号 7 到 0.4.0、构建号 8，保留了两个原有加密测试账号。最终签名包重新安装并启动。一加实体手机仍待复验。
 - 版本化 Web 自托管归档已通过源文件哈希、私密文件边界、独立生产构建及生产匿名访问检查。启动脚本覆盖首次配置、SMTP 检查和 Docker Compose 调用，使用替身验证启动流程。实际 Docker 容器、部署域名、邮件投递由目标环境另行验收。[自托管部署指南](CLOUD_SHARING.md)
+- Windows 安装包、Android 签名 APK 和 Web 自托管包在同一 [0.4.0 公开预发布](https://github.com/lvicztojry/perpetual-renewal/releases/tag/v0.4.0) 下发行，三个附件均核对了 GitHub 返回的文件大小和 SHA-256。
 
 ### 像素终焉之地 0.3.0 同步交付（2026-12-06）
 
