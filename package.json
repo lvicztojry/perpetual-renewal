@@ -1,9 +1,10 @@
 {
   "name": "perpetual-renewal",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "coop:tunnel": "node scripts/coop-tunnel.mjs",
     "native:build": "npm --prefix native run build",
     "native:package": "node scripts/prepare-native.mjs",
     "qa:native": "npm run release:check && node tests/native-local-storage.mjs && node tests/native-release-policy.mjs && node tests/native-local-browser.mjs",
@@ -88,7 +89,9 @@
   },
   "dependencies": {
     "@prisma/client": "6.12.0",
+    "gsap": "^3.15.1",
     "lucide-react": "1.33.0",
+    "motion": "^15.0.1",
     "next": "16.4.6",
     "nodemailer": "10.2.1",
     "react": "19.2.8",

@@ -6,16 +6,18 @@
 import type { CompanionTraitOverride } from "./traits";
 import type { ZodiacGameSession } from "./zodiac-games";
 
-export type WorldAbilityId = "origin" | "shift" | "craft" | "leap" | "verdant" | "keen_ear" | "snatch";
+export type WorldAbilityId = "origin" | "shift" | "craft" | "leap" | "verdant" | "keen_ear" | "snatch" | "blaze" | "gale";
 
 export const WORLD_ABILITIES: Record<WorldAbilityId, { name: string; description: string }> = {
-  origin: { name: "原物", description: "凭空造出石块、旧木料等基础原料，也可铺过浅水与断路" },
-  shift: { name: "挪移", description: "隔空挪动地图上的物件，可把桥板或石块铺过水沟与断路" },
-  craft: { name: "巧物", description: "看懂结构后修理坏物件，或消耗原料打造路灯、篱笆与木桌" },
-  leap: { name: "跃迁", description: "在任意位置发动，一步跨到已点亮的传送锚点" },
-  verdant: { name: "茂木", description: "在灰烬与荒地上催生青草、野花与绿树，逐步复苏终焉之地" },
-  keen_ear: { name: "灵闻", description: "感知异常回响与谎言破绽，在欺诈关卡中辨别真假发言" },
-  snatch: { name: "探囊", description: "隔空取物：大地图远距拾取，并在寻找/逃脱关卡直接取出封锁物" }
+  origin: { name: "原物", description: "大世界：点空地/浅水/断路造石块，或于工坊凭空造原料｜战斗：凝造岩壁护盾并反伤" },
+  shift: { name: "挪移", description: "大世界：先点物件再点目标格隔空挪动，可架桥铺过水沟断路｜战斗：挪移巨石重击破韧" },
+  craft: { name: "巧物", description: "大世界：修理坏灯，或按 B 打开工坊打造路灯、篱笆与花木箱｜战斗：架设自动箭匣持续追击" },
+  leap: { name: "跃迁", description: "大世界：按 M 打开地图选任意已点亮锚点瞬移直达｜战斗：瞬步穿盾奇袭并闪避反击" },
+  verdant: { name: "茂木", description: "大世界：点灰烬地或草地依次催生青草→野花→绿树，复苏终焉之地｜战斗：藤蔓回血并削弱敌攻" },
+  keen_ear: { name: "灵闻", description: "大世界：感知区域生肖波动并解开回声机关｜试炼/战斗：辨识谎言破绽，大幅提升暴击伤害" },
+  snatch: { name: "探囊", description: "大世界：远距点击任意物件隔空拾取并解开封锁箱｜试炼/战斗：隔空取物破局，夺取敌方护盾" },
+  blaze: { name: "爆燃", description: "大世界：震碎旧木箱与焦木藤蔓回收零件｜战斗：引爆赤红烈焰造成高额扩散伤害与灼烧" },
+  gale: { name: "劲风", description: "大世界：掀动狂风吹散迷雾炽灰、驱动风车与风锁机关｜试炼/战斗：蓬莱 0 AP 吹关门、拔河破重心，战斗群体破韧推条" }
 };
 
 /** The bell captions already registered for these abilities. */
@@ -26,7 +28,9 @@ export const ABILITY_INTRO_KIND: Record<WorldAbilityId, string> = {
   leap: "leap",
   verdant: "verdant",
   keen_ear: "keen_ear",
-  snatch: "snatch"
+  snatch: "snatch",
+  blaze: "blaze",
+  gale: "gale"
 };
 
 export function isWorldAbility(value: unknown): value is WorldAbilityId {
@@ -182,12 +186,15 @@ export type WorldState = {
   encounter: WorldEncounter | null;
 };
 
-export type WorldView = WorldState & { revision: number; updatedAt: string };
+type WorldViewMetadata = { revision: number; updatedAt: string };
+export type WorldView = Omit<WorldState, "zodiacGame"> & WorldViewMetadata & {
+  zodiacGame?: import("./zodiac-games").ZodiacGameView | null;
+};
 
 export type WorldMoveResult = { state: WorldState; moved: boolean };
 
 /** Stored form adds bookkeeping that never reaches the client. */
-export type StoredWorld = WorldView & {
+export type StoredWorld = WorldState & WorldViewMetadata & {
   clientRequestId: string;
   lastActionId: string | null;
   actionLog: { actionId: string; kind: string; at: string }[];

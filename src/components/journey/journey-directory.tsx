@@ -10,6 +10,15 @@ const resultLabels: Record<string, string> = {
   learned: "已了解", practiced: "已完成", reused: "已复用", deferred: "稍后继续", skipped: "已跳过"
 };
 
+type CategoryKey = "all" | "companion" | "memory" | "social" | "setup";
+const categories: Array<{ key: CategoryKey; label: string; ids?: string[] }> = [
+  { key: "all", label: "全部" },
+  { key: "companion", label: "人物与对话", ids: ["people", "chat", "chat-character", "material-import"] },
+  { key: "memory", label: "入梦与记忆", ids: ["dream", "memory", "proactive"] },
+  { key: "social", label: "共同相处", ids: ["groups", "group-memory", "scenes"] },
+  { key: "setup", label: "语音与设置", ids: ["voice", "model", "preferences", "account-data"] }
+];
+
 function statusOf(progress: CourseProgress | undefined) {
   if (!progress) return "未开始";
   if (progress.result) return resultLabels[progress.result] ?? "进行中";
@@ -26,9 +35,20 @@ export function JourneyDirectory({ guide, context, forceOpen = false }: {
   const titleId = useId();
   const [confirmReplay, setConfirmReplay] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState<CategoryKey>("all");
   const journey = guide.journey;
   const active = journey?.activeCourse ?? null;
   const courses = useMemo(() => ["main", "people", "chat", "memory", "material-import", "chat-character", "dream", "groups", "group-memory", "voice", "proactive", "model", "preferences", "account-data", "scenes"].map(getCourse).filter(Boolean), []);
+  const completedCount = useMemo(() => courses.filter(course => {
+    if (!course) return false;
+    const res = journey?.courses[course.id]?.result;
+    return Boolean(res && res !== "deferred" && res !== "skipped");
+  }).length, [courses, journey?.courses]);
+  const visibleCourses = useMemo(() => {
+    if (category === "all") return courses;
+    const allowed = new Set(categories.find(item => item.key === category)?.ids ?? []);
+    return courses.filter(course => course && (course.id === "main" || allowed.has(course.id)));
+  }, [courses, category]);
 
   const start = useCallback(async (courseId: string, mode?: "first" | "review") => {
     setBusy(true);
@@ -73,16 +93,40 @@ export function JourneyDirectory({ guide, context, forceOpen = false }: {
         </> : <button type="button" disabled={busy} onClick={() => setConfirmReplay(true)}>重看主线</button>}
         {journey?.deferredCourses.length ? <span className={styles.badge}>稍后继续：{journey.deferredCourses.map(id => getCourse(id)?.title ?? id).join("、")}</span> : null}
       </div>
+      <div className={styles.summaryBar}>
+        <div className={styles.summaryMeta}>
+          <span>同行进度</span>
+          <span>已完成 {completedCount} / {courses.length} 程</span>
+        </div>
+        <div className={styles.summaryTrack} aria-hidden="true">
+          <span style={{ width: `${courses.length ? Math.round((completedCount / courses.length) * 100) : 0}%` }} />
+        </div>
+      </div>
+      <div className={styles.categoryTabs} role="tablist" aria-label="按主题筛选课程">
+        {categories.map(item => (
+          <button
+            key={item.key}
+            role="tab"
+            type="button"
+            aria-selected={category === item.key}
+            className={`${styles.categoryTab} ${category === item.key ? styles.categoryTabActive : ""}`}
+            onClick={() => setCategory(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <ul className={styles.list}>
-        {courses.map(course => {
+        {visibleCourses.map((course, idx) => {
           if (!course) return null;
           const progress = journey?.courses[course.id];
           const result = progress?.result;
           const finished = Boolean(result && result !== "deferred");
           const isMain = course.id === "main";
+          const showBranchHeading = !isMain && (idx === 0 || visibleCourses[idx - 1]?.id === "main");
           return <Fragment key={course.id}>
-            {course.id === "people" ? <li className={styles.groupTitle} aria-hidden="true">支线</li> : null}
-            <li className={`${styles.item} ${active?.id === course.id ? styles.current : ""}`}>
+            {showBranchHeading ? <li className={styles.groupTitle} aria-hidden="true">支线</li> : null}
+            <li className={`${styles.item} ${isMain ? styles.mainItem : ""} ${active?.id === course.id ? styles.current : ""}`}>
               <div className={styles.itemHead}>
                 <strong>{course.title}</strong>
                 <span className={styles.tag}>{isMain ? "主线" : "支线"}</span>

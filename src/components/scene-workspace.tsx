@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowLeft, MapPin, Plus, Send, X } from "lucide-react";
 import { JourneyEntry } from "./journey-entry";
 import { playAbilityIntro, ABILITY_INTRO_STATE_EVENT } from "@/lib/ability-events";
@@ -17,6 +17,8 @@ type Draft = Omit<SceneDefinition, "objects"> & { objectLines: string };
 type Kind = "speak" | "act" | "observe";
 const emptyDraft = (): Draft => ({ name: "", description: "", location: "", timeOfDay: "", weather: "", intention: "", objectLines: "" });
 const meal: Draft = { name: "一起吃顿饭", description: "傍晚的房间，窗外有雨。桌上有两碗面，我们可以坐下来慢慢说话。", location: "一间可以安心坐下的房间", timeOfDay: "傍晚", weather: "窗外有雨", intention: "一起吃顿饭，聊聊近况", objectLines: "餐桌｜房间中央\n两碗面｜放在桌上\n窗户｜可以看到外面的雨" };
+const rainNight: Draft = { name: "窗边听雨", description: "夜深了，屋里只亮着一盏暖黄的台灯，雨点轻轻敲在玻璃上，适合把平时没说完的话慢慢说开。", location: "安静的旧城客厅", timeOfDay: "深夜", weather: "细雨连绵", intention: "靠在窗边喝热茶，安安静静聊一会儿", objectLines: "台灯｜散发暖黄的光\n热茶｜两只温热的瓷杯\n飘窗｜能看见雨中的灯影" };
+const duskWalk: Draft = { name: "傍晚散步", description: "太阳刚落下，老街的路灯一盏盏亮起来，微风很轻，适合并肩走一段不赶时间的路。", location: "旧城梧桐街", timeOfDay: "黄昏", weather: "微风晴朗", intention: "并肩走走，随便聊聊路上的风景", objectLines: "石板路｜被晚霞染暖\n长椅｜路边可以歇脚\n街角路灯｜刚刚亮起" };
 class SceneUiError extends Error {}
 function definition(draft: Draft): SceneDefinition {
   return { name: draft.name.trim() || "我的场景", description: draft.description.trim(), location: draft.location.trim() || "你描绘的地方", timeOfDay: draft.timeOfDay.trim() || "未指定", weather: draft.weather.trim() || "未指定", intention: draft.intention.trim(), objects: draft.objectLines.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 12).map((line, index) => {
@@ -203,19 +205,23 @@ export function SceneWorkspace({ sceneId, userId }: { sceneId?: string; userId?:
         {!scene.turns.length && <p className={styles.opening}>{scene.definition.description}<br /><span>可以说句话，也可以先看看这里。</span></p>}
         {scene.turns.map(turn => <article className={styles.turn} key={turn.id}><p className={styles.user}><small>{turn.kind === "speak" ? "你说" : turn.kind === "act" ? "你的行动" : "你的观察"}</small>{turn.content}</p>{turn.narration && <p className={styles.narration}>{turn.narration}</p>}{turn.replies.map(reply => <div className={styles.reply} key={reply.companionId}><strong>{reply.name}</strong><p>{reply.content}</p></div>)}</article>)}
         {optimistic && <p className={styles.user}><small>你</small>{optimistic}</p>}
-        {(busy === "turn" || busy === "continue") && <p className={styles.typing} role="status">{currentSpeaker ?? "对方"}正在回应…</p>}
+        {(busy === "turn" || busy === "continue") && <p className={styles.typing} role="status"><span className={styles.typingDots} aria-hidden="true"><i /><i /><i /></span>{currentSpeaker ?? "对方"}正在回应…</p>}
         {pending.length > 0 && !busy && scene.status === "active" && <button className={styles.retry} onClick={() => void perform("continue", controller => completePending(scene, controller))}>继续听他们说</button>}
         {pending.length > 0 && scene.status === "ended" && <p className={styles.hint}>这次相处已结束，未完成的回应不会再生成；已收到的内容仍保留在历史中。</p>}
         <div ref={streamEnd} />
       </div>
-      <form className={styles.composer} onSubmit={send}><label className={styles.mode}>这次想做什么<select aria-label="这次想做什么" value={kind} disabled={Boolean(busy)} onChange={event => setKind(event.target.value as Kind)}><option value="speak">说句话</option><option value="act">做点什么</option><option value="observe">看看这里</option></select></label><div className={styles.inputRow}><textarea ref={inputRef} data-guide="scene-input" aria-label="说句话，或描述你的行动" value={message} maxLength={1200} onChange={event => setMessage(event.target.value)} disabled={scene.status !== "active" || abilityPlaying} placeholder={scene.status === "active" ? "把想说的话、想做的事放在这里" : "这段相处已保存"} /><button className={styles.primary} data-guide="scene-send" disabled={Boolean(busy) || !message.trim() || scene.status !== "active" || pending.length > 0 || abilityPlaying}><Send size={17} />发送</button></div></form>
+      <form className={styles.composer} onSubmit={send}><label className={styles.mode}>这次想做什么<select aria-label="这次想做什么" value={kind} disabled={Boolean(busy)} onChange={event => setKind(event.target.value as Kind)}><option value="speak">说句话</option><option value="act">做点什么</option><option value="observe">看看这里</option></select></label><div className={styles.inputRow}><textarea ref={inputRef} data-guide="scene-input" aria-label="说句话，或描述你的行动" value={message} maxLength={1200} onChange={event => setMessage(event.target.value)} onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} disabled={scene.status !== "active" || abilityPlaying} placeholder={scene.status === "active" ? "把想说的话、想做的事放在这里（Enter 发送，Shift+Enter 换行）" : "这段相处已保存"} /><button className={styles.primary} data-guide="scene-send" disabled={Boolean(busy) || !message.trim() || scene.status !== "active" || pending.length > 0 || abilityPlaying}><Send size={17} />发送</button></div></form>
     </section> : busy ? <p role="status">正在读取这段相处…</p> : null}
     {error && <div className={styles.error} role="alert">{error}<button disabled={Boolean(busy)} onClick={() => void load()}>重新读取已保存的场景</button></div>}
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <dialog ref={dialog} data-guide-expected className={styles.dialog} aria-label={panel === "preview" ? "场景预览" : panel === "review" ? "共同经历回顾" : "描绘场景"} onCancel={event => { event.preventDefault(); if (!busy) setPanel(null); }}>
       <header className={styles.dialogHeader}><h2>{panel === "editor" ? "描绘想进入的地方" : panel === "preview" ? "这就是你想去的地方吗？" : "把这一刻留下来"}</h2><button type="button" aria-label="关闭场景窗口" disabled={Boolean(busy)} onClick={() => setPanel(null)}><X size={18} /></button></header>
       {panel === "editor" && <form onSubmit={preview} className={styles.editor}>
-        <button type="button" data-guide="scene-template" className={styles.template} onClick={() => updateDraft(meal)}>坐下来吃一顿饭</button>
+        <div className={styles.templateRow} aria-label="场景灵感模板">
+          <button type="button" data-guide="scene-template" className={styles.template} onClick={() => updateDraft(meal)}>坐下来吃一顿饭</button>
+          <button type="button" className={styles.template} onClick={() => updateDraft(rainNight)}>窗边听雨</button>
+          <button type="button" className={styles.template} onClick={() => updateDraft(duskWalk)}>旧城傍晚散步</button>
+        </div>
         <label>场景名称<input data-guide="scene-name" value={draft.name} maxLength={80} onChange={event => updateDraft({ name: event.target.value })} placeholder="给这个地方一个名字" /></label>
         <label>想进入的场景<textarea required data-guide="scene-description" value={draft.description} maxLength={2000} onChange={event => updateDraft({ description: event.target.value })} placeholder="在哪里，有什么，你想和谁做些什么……" /></label>
         <div className={styles.fields}><label>地点<input value={draft.location} maxLength={120} onChange={event => updateDraft({ location: event.target.value })} /></label><label>时间<input value={draft.timeOfDay} maxLength={80} onChange={event => updateDraft({ timeOfDay: event.target.value })} /></label><label>天气<input value={draft.weather} maxLength={80} onChange={event => updateDraft({ weather: event.target.value })} /></label></div>

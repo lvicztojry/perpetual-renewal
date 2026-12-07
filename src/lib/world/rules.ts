@@ -21,14 +21,17 @@ import { allyById, allyRecruitedByTrial } from "./allies";
 import { isCompanionTrait, type CompanionTraitId } from "./traits";
 import { vignetteById } from "./vignettes";
 import {
+  applyWeaponDuelChoice,
   applyZodiacChoice,
   applyZodiacCompanionAssist,
   applyZodiacEcho,
   startZodiacSession,
   trialById,
   trialLockedReason,
-  TIER_LABELS
+  TIER_LABELS,
+  WEAPON_DUEL_TRIAL_ID
 } from "./zodiac-games";
+import { decodeWeaponDuelChoice, WeaponDuelError } from "./weapon-duel";
 import {
   WORLD_ABILITIES,
   isWorldAbility,
@@ -615,6 +618,14 @@ export function abilityUnlockHint(state: WorldState, ability: WorldAbilityId): s
       return cleared.includes("rustyard:ren_rabbit")
         ? null
         : "在外域一「锈铁仓库区」通关「人兔 · 锁死密室」后，方能觉醒原著回响「灵闻」。";
+    case "blaze":
+      return cleared.includes("rustyard:di_goat") || cleared.includes("rainport:di_horse")
+        ? null
+        : "在外域一通关「地羊 · 说谎者之桌」（或在沉雨镇击退「地马」），直面地级威压与赤红余烬时，方能触动「爆燃」的觉醒契机。";
+    case "gale":
+      return cleared.includes("mistport:tian_horse") || cleared.includes("mistport:di_jade_snake")
+        ? null
+        : "在外域三「迷雾沉船港」击破地蛇或直面「天马 · 凌波逐风」时，方能感悟狂风与潮汐之力，觉醒原著回响「劲风」。";
     default:
       return null;
   }
@@ -663,7 +674,7 @@ export type WorldAction =
   | { kind: "ally:select"; allyId: string | null }
   | { kind: "trait:set"; companionId: string; primary: CompanionTraitId; secondary?: CompanionTraitId }
   | { kind: "vignette:trigger"; vignetteId: string; companionId: string; companionName?: string; matched?: boolean }
-  | { kind: "zodiac:start"; gameId: string; companionId?: string; companionName?: string; companionTrait?: CompanionTraitId }
+  | { kind: "zodiac:start"; gameId: string; companionId?: string; companionName?: string; companionTrait?: CompanionTraitId; weaponSeed?: number }
   | { kind: "zodiac:choice"; choiceId: string }
   | { kind: "zodiac:echo"; ability: WorldAbilityId }
   | { kind: "zodiac:assist" }
@@ -728,6 +739,23 @@ function stepOnto(state: WorldState, step: { x: number; y: number; facing: Direc
 }
 
 /** Apply one rule-checked action. Returns a new state; throws WorldError on refusal. */
+const FIXED_SCENERY_ITEMS = new Set(["table", "crafted_table", "shelf", "bed", "bench", "crate"]);
+const BUILDABLE_HOME_AREAS = new Set(["oldcity", "room", "cabin"]);
+
+/**
+ * Fixed scenery props in non-home scenes (faction HQs, station, plaza, outer regions)
+ * cannot be picked into the backpack or destroyed; only player-placed items, loose
+ * materials (stone/plank/lamp), and buildable home/oldcity props can be collected.
+ */
+export function canPickObject(state: WorldState, object: WorldObject): boolean {
+  if (object.id.startsWith("place-") || object.id.startsWith("origin-")) return true;
+  const room = state.rooms.find(r => r.id === object.roomId);
+  const templateId = room?.templateId ?? "";
+  if (templateId.startsWith("hq_")) return false;
+  if (!BUILDABLE_HOME_AREAS.has(templateId) && FIXED_SCENERY_ITEMS.has(object.itemId)) return false;
+  return true;
+}
+
 export function applyAction(state: WorldState, action: WorldAction): WorldState {
   const required = requiresAbility(action);
   if (required && !state.abilities.includes(required)) throw notAwake(required);
@@ -809,6 +837,9 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
       const next = structuredClone(state);
       const index = next.objects.findIndex(o => o.id === action.objectId && o.roomId === next.roomId);
       if (index < 0) throw missing();
+      if (!canPickObject(next, next.objects[index])) {
+        throw new WorldError(403, "world_fixed_prop", "这是固定场景陈设，不能收进背包或破坏。");
+      }
       const [object] = next.objects.splice(index, 1);
       next.inventory[object.itemId] = (next.inventory[object.itemId] ?? 0) + 1;
       return next;
@@ -1063,10 +1094,26 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
         const ally = allyById(next.activeAllyId);
         if (ally) companion = { id: ally.id, name: ally.name, trait: ally.trait };
       }
-      next.zodiacGame = startZodiacSession(trial, companion);
+      next.zodiacGame = startZodiacSession(trial, companion, action.weaponSeed);
       return next;
     }
     case "zodiac:choice": {
+      const zodiac = state.zodiacGame;
+      if (zodiac?.gameId === WEAPON_DUEL_TRIAL_ID) {
+        if (!zodiac.weaponDuel) throw new WorldError(409, "world_weapon_legacy", "这场旧对局需要重新开局。");
+        try {
+          const { revision, command } = decodeWeaponDuelChoice(action.choiceId);
+          if (revision !== zodiac.weaponDuel.revision) throw conflict();
+          const res = applyWeaponDuelChoice(zodiac, command);
+          const next = structuredClone(state);
+          next.zodiacGame = res.session;
+          if (res.won) finalizeZodiacWin(next, zodiac.gameId);
+          return next;
+        } catch (error) {
+          if (error instanceof WeaponDuelError) throw new WorldError(400, "world_weapon_invalid", error.message);
+          throw error;
+        }
+      }
       if (!state.zodiacGame || state.zodiacGame.status !== "active") {
         throw new WorldError(400, "world_no_trial", "当前没有进行中的生肖游戏。");
       }
@@ -1110,7 +1157,17 @@ export function applyAction(state: WorldState, action: WorldAction): WorldState 
   }
 }
 
-function finalizeZodiacWin(next: WorldState, gameId: string) {
+export function awardCoopWeaponClear(state: WorldState): WorldState {
+  if (state.clearedGames?.includes(WEAPON_DUEL_TRIAL_ID)) return state;
+  if (!state.rooms.some(room => room.templateId === "ashpit")) {
+    throw new WorldError(403, "world_trial_locked", "抵达第三卷的炽灰矿坑后，可以在这个房间领取合作首通奖励。");
+  }
+  const next = structuredClone(state);
+  finalizeZodiacWin(next, WEAPON_DUEL_TRIAL_ID, true);
+  return next;
+}
+
+function finalizeZodiacWin(next: WorldState, gameId: string, fromCoop = false) {
   const trial = trialById(gameId);
   if (!trial) return;
   next.clearedGames ??= [];
@@ -1122,9 +1179,9 @@ function finalizeZodiacWin(next: WorldState, gameId: string) {
       next.inventory[itemId] = Math.min(99, (next.inventory[itemId] ?? 0) + qty);
     }
     // Only attach chat Companion ids to memory-eligible events (pixel-world allies start with "ally:").
-    const cid = next.zodiacGame?.companionId;
+    const cid = fromCoop ? undefined : next.zodiacGame?.companionId;
     const helper = cid && !cid.startsWith("ally:") ? [cid] : undefined;
-    const helperText = next.zodiacGame?.companionName ? `（与${next.zodiacGame.companionName}并肩破局）` : "";
+    const helperText = fromCoop ? "（联机合作）" : next.zodiacGame?.companionName ? `（与${next.zodiacGame.companionName}并肩破局）` : "";
     next.events.push(bump(
       "zodiac",
       `通关${TIER_LABELS[trial.tier]}生肖游戏「${trial.title}」${helperText}，获得 ${trial.rewardDao} 枚「道」。`,

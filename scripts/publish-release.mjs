@@ -7,13 +7,14 @@ import { fileURLToPath } from "node:url";
 /**
  * 把 dist/installers 下的安装包发布到 GitHub Releases。
  * 从 git credential helper 取 token，不落盘、不打印。
- * 用法：node scripts/publish-release.mjs [--tag v0.1.3] [--target <commit>] [--dry-run]
+ * 用法：node scripts/publish-release.mjs [--tag v0.3.0] [--target <commit>] [--with-web] [--dry-run]
  */
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const args = process.argv.slice(2);
 const arg = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const dryRun = args.includes("--dry-run");
+const withWeb = args.includes("--with-web");
 
 const repo = readJson("package.json").repository ?? "https://github.com/lvicztojry/perpetual-renewal";
 const slug = repo.replace(/^.*github\.com[/:]/, "").replace(/\.git$/, "");
@@ -54,7 +55,8 @@ async function api(path, options = {}) {
 
 const files = {
   windows: join(installerDir, `renewal-${version}-windows-x64-setup.exe`),
-  android: join(installerDir, `renewal-${version}-arm64.apk`)
+  android: join(installerDir, `renewal-${version}-arm64.apk`),
+  ...(withWeb ? { web: join(root, `dist/renewal-web-${version}.tar.gz`) } : {})
 };
 
 for (const [platform, file] of Object.entries(files)) {
@@ -66,10 +68,12 @@ const checksums = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, s
 
 const versionedChecksums = join(installerDir, `SHA256SUMS-${version}.txt`);
 const expected = existsSync(versionedChecksums) ? versionedChecksums : join(installerDir, "SHA256SUMS.txt");
-const notes = readFileSync(expected, "utf8").trim();
+const nativeChecksums = readFileSync(expected, "utf8").trim().split(/\r?\n/);
+const webChecksums = withWeb ? readFileSync(`${files.web}.sha256`, "utf8").trim().split(/\r?\n/) : [];
 for (const [platform, digest] of Object.entries(checksums)) {
-  if (!notes.split(/\r?\n/).includes(`${digest}  ${basename(files[platform])}`)) {
-    throw new Error(`${platform} 的 SHA-256 清单与安装包不一致`);
+  const recorded = platform === "web" ? webChecksums : nativeChecksums;
+  if (!recorded.includes(`${digest}  ${basename(files[platform])}`)) {
+    throw new Error(`${platform} 的 SHA-256 清单与发布包不一致`);
   }
 }
 
@@ -80,6 +84,11 @@ const body = [
   "| --- | --- | --- |",
   `| Windows x64 | \`renewal-${version}-windows-x64-setup.exe\` | \`${checksums.windows}\` |`,
   `| Android ARM64 | \`renewal-${version}-arm64.apk\` | \`${checksums.android}\` |`,
+  ...(withWeb ? [
+    `| Web 自托管 | \`${basename(files.web)}\` | \`${checksums.web}\` |`,
+    "",
+    "Web 自托管包解压后按 README 配置部署环境，再用包内脚本启动。"
+  ] : []),
   "",
   "当前仍是测试版本；升级前建议创建客户端内部备份，并另行导出需要保留的资料。内部备份仍在本设备，不等于完整账号的外部备份或跨设备迁移。",
   "Windows 安装包未做 Authenticode 签名，首次运行 SmartScreen 可能提示。",

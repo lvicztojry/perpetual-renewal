@@ -60,6 +60,26 @@
 .editor input:not([type=checkbox]), .editor textarea { padding: 10px 12px; width: 100%; }
 .editor textarea { min-height: 94px; resize: vertical; }
 .editor .template { justify-self: start; font-size: 12px; }
+.templateRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.typing { display: inline-flex; align-items: center; gap: 8px; }
+.typingDots { display: inline-flex; gap: 4px; }
+.typingDots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c8a86f;
+  animation: scene-typing-dot 1.4s ease-in-out infinite;
+}
+.typingDots i:nth-child(2) { animation-delay: .2s; }
+.typingDots i:nth-child(3) { animation-delay: .4s; }
+@keyframes scene-typing-dot {
+  0%, 80%, 100% { opacity: .28; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typingDots i { animation: none; opacity: .7; }
+}
 .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .editor fieldset { border: 1px solid #b89a6633; min-width: 0; padding: 12px; }
 .editor legend { padding: 0 8px; font-size: 13px; }

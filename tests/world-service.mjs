@@ -8,7 +8,7 @@ import ts from "typescript";
 
 // The real service runs against an in-memory store; no database, network or provider.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const ctx = vm.createContext({ structuredClone, JSON, Object, Array, Math, Date, Set, Map, Error, String, Number, Promise, console });
+const ctx = vm.createContext({ structuredClone, JSON, Object, Array, Math, Date, Set, Map, Error, String, Number, Promise, console, process: { env: {} } });
 const forbidden = () => { throw new Error("Unexpected external operation"); };
 const cache = new Map();
 const memories = [];
@@ -17,7 +17,7 @@ const people = new Map([
   ["bob", []]
 ]);
 const stubs = {
-  "node:crypto": { randomUUID },
+  "node:crypto": { randomUUID, randomBytes: () => Buffer.from([2, 0, 0, 0]) },
   "@/lib/prisma": { prisma: new Proxy({}, { get: forbidden }) },
   "@/lib/persistence/memory-fallback": { shouldUseMemoryFallback: () => true },
   "@/lib/llm/user-provider": { createUserLlmProvider: forbidden },
@@ -179,13 +179,13 @@ ctx.renewalWorldStore.set("carol", {
     "the far corner passed request validation and was judged by the rules"
   );
   // One tile past the largest grid is rejected while parsing, before any rule runs.
-  await fails(() => world.act("carol", { actionId: "region-over", revision: awoken.world.revision, action: { kind: "origin", itemId: "stone", x: 84, y: 0 } }), 400);
-  // The parser's step cap is 160. A 160-step list is accepted and then judged by
-  // the rules; a 161-step list is refused while parsing.
-  const steps = Array.from({ length: 160 }, (_, index) => ({ x: index % 2 ? 5 : 6, y: 22, facing: index % 2 ? "left" : "right" }));
+  await fails(() => world.act("carol", { actionId: "region-over", revision: awoken.world.revision, action: { kind: "origin", itemId: "stone", x: 160, y: 0 } }), 400);
+  // The parser's step cap is 320. A 320-step list is accepted and then judged by
+  // the rules; a 321-step list is refused while parsing.
+  const steps = Array.from({ length: 320 }, (_, index) => ({ x: index % 2 ? 5 : 6, y: 22, facing: index % 2 ? "left" : "right" }));
   const long = world.act("carol", { actionId: "region-long", revision: awoken.world.revision, action: { kind: "path", steps } });
-  await long.then(() => undefined, error => assert.notEqual(error.code, "world_invalid", "160 steps reach the rules, not the parser"));
-  await fails(() => world.act("carol", { actionId: "region-too-long", revision: awoken.world.revision, action: { kind: "path", steps: Array.from({ length: 161 }, () => ({ x: 5, y: 22, facing: "up" })) } }), 400);
+  await long.then(() => undefined, error => assert.notEqual(error.code, "world_invalid", "320 steps reach the rules, not the parser"));
+  await fails(() => world.act("carol", { actionId: "region-too-long", revision: awoken.world.revision, action: { kind: "path", steps: Array.from({ length: 321 }, () => ({ x: 5, y: 22, facing: "up" })) } }), 400);
 }
 
 // 10. Determinism: the same action sequence yields the same rules state.
@@ -208,4 +208,62 @@ assert.deepEqual(
   await fails(() => world.act("carol", { actionId: "anchor-number", revision: state.revision, action: { kind: "anchor:light", anchorId: 7 } }), 400);
 }
 
-console.log("world service: create-once, idempotent retries, revision guard, ownership, invite/talk/remember, anchor payloads and determinism passed.");
+// 12. Weapon Cards rewards come from the saved duel, including after a reload or retry.
+{
+  const gameId = "ashpit:di_rooster";
+  const userId = "weapon-trial";
+  const entered = rules.enterTemplate(rules.createInitialWorld(userId), "ashpit");
+  await repository.ensure(userId, () => repoModule.newWorldShell(userId, entered));
+  let { world: state } = await world.read(userId);
+  const submit = async action => {
+    const result = await world.act(userId, { actionId: randomUUID(), revision: state.revision, action });
+    state = result.world;
+    return result;
+  };
+  const choose = choiceId => submit({ kind: "zodiac:choice", choiceId });
+  const advance = command => choose(`wd:${state.zodiacGame.weaponDuelView.revision}:${command}`);
+  await submit({ kind: "zodiac:start", gameId });
+  assert.equal(state.zodiacGame.weaponDuel, undefined);
+  assert.ok(state.zodiacGame.weaponDuelView.hand.length === 5);
+  assert.ok((await repository.read(userId)).zodiacGame.weaponDuel.deck.length > 0);
+  await fails(() => choose("minigame_win"), 400);
+  await fails(() => choose("wd:1:play:c2"), 409);
+  await advance("practice");
+  await advance("play:c0");
+  await advance("move:1");
+  await advance("recover");
+  const ground = state.zodiacGame.weaponDuelView.items.find(item => item.location === "ground");
+  await advance(`pick:${ground.id}`);
+  assert.equal(state.zodiacGame.weaponDuelView.outcome, "win");
+  assert.equal(state.clearedGames.includes(gameId), false);
+
+  await submit({ kind: "zodiac:start", gameId });
+  const rounds = ["play:c2", "aim:3", "recover", "guard", "play:c10", "aim:3", "recover", "guard", "play:c0", "aim:3"];
+  const startDao = state.dao;
+  for (const step of rounds.slice(0, -1)) await advance(step);
+  ({ world: state } = await world.read(userId));
+  const last = { actionId: randomUUID(), revision: state.revision, action: { kind: "zodiac:choice", choiceId: `wd:${state.zodiacGame.weaponDuelView.revision}:aim:3` } };
+  const won = await world.act(userId, last);
+  assert.equal(won.world.zodiacGame.status, "won");
+  assert.equal(won.world.dao, startDao + 8);
+  assert.equal(won.world.clearedGames.includes(gameId), true);
+  assert.equal((await world.act(userId, last)).replayed, true);
+  assert.equal((await world.read(userId)).world.dao, startDao + 8);
+  await world.claimCoopWeaponClear(userId);
+  assert.equal((await world.read(userId)).world.dao, startDao + 8);
+
+  const cooperator = "weapon-coop";
+  const clearEligible = rules.enterTemplate(rules.createInitialWorld(cooperator), "ashpit");
+  await repository.ensure(cooperator, () => repoModule.newWorldShell(cooperator, clearEligible));
+  await world.claimCoopWeaponClear(cooperator);
+  const claimed = (await world.read(cooperator)).world;
+  assert.equal(claimed.dao, 8);
+  assert.equal(claimed.clearedGames.includes(gameId), true);
+  await world.claimCoopWeaponClear(cooperator);
+  const retriedClaim = (await world.read(cooperator)).world;
+  assert.equal(retriedClaim.dao, 8);
+  assert.equal(retriedClaim.revision, claimed.revision);
+  await fails(() => world.claimCoopWeaponClear("carol"), 403);
+}
+
+console.log("world service: create-once, idempotent retries, revision guard, ownership, invite/talk/remember, anchor payloads, Weapon Cards and determinism passed.");

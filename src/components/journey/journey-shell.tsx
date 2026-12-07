@@ -56,7 +56,7 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
   const routeSceneId = /^\/scenes\/([^/]+)$/.exec(pathname)?.[1];
   const pageSceneId = routeSceneId ? decodeURIComponent(routeSceneId) : undefined;
   // Context flags decide whether a step's declared requirement is met on this page.
-  const [context, setContext] = useState<{ companion?: { id: string; name: string }; companionKnown: boolean; group?: boolean; groupKnown: boolean }>({
+  const [context, setContext] = useState<{ companion?: { id: string; name: string }; companionKnown: boolean; group?: boolean; groupKnown: boolean; modelReady?: boolean }>({
     companionKnown: false, groupKnown: false
   });
   const guide = useGuideController({
@@ -87,6 +87,23 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
   // Business context comes from the real resources, never from the route alone.
   useEffect(() => {
     let cancelled = false;
+    const readConfig = async () => {
+      try {
+        const response = await fetch("/api/me/config-status", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json() as { llm?: { status?: string }; items?: Array<{ id?: string; status?: string }> };
+        if (cancelled) return;
+        const llmItem = payload.items?.find(item => item.id === "llm" || item.id === "model");
+        const status = payload.llm?.status ?? llmItem?.status;
+        if (status) setContext(current => ({ ...current, modelReady: status === "ready" || status === "ok" }));
+      } catch { /* Read-only hint; never blocks onboarding. */ }
+    };
+    void readConfig();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     const read = async () => {
       try {
         const response = await fetch("/api/companions", { cache: "no-store" });
@@ -104,6 +121,23 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
     void read();
     return () => { cancelled = true; };
   }, [pathname, guide.journey?.companionId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const readConfig = async () => {
+      try {
+        const response = await fetch("/api/me/config-status", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json() as { llm?: { status?: string }; items?: Array<{ id?: string; status?: string }> };
+        if (cancelled) return;
+        const llmItem = payload.items?.find(item => item.id === "llm" || item.id === "model");
+        const status = payload.llm?.status ?? llmItem?.status;
+        if (status) setContext(current => ({ ...current, modelReady: status === "ready" || status === "ok" }));
+      } catch { /* Read-only hint; never blocks onboarding. */ }
+    };
+    void readConfig();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -237,6 +271,8 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
   const reuse = step.completion.type === "evidence" && step.completion.kind === "companion-created" && context.companion
     ? { id: context.companion.id, name: context.companion.name }
     : null;
+  const modelSensitiveSteps = new Set(["conversation-input", "conversation-send", "conversation-wait", "dream-start", "dream-generate"]);
+  const showModelHint = Boolean(context.modelReady === false && modelSensitiveSteps.has(step.id));
   return <>
     <GuideBubble
       key={step.id}
@@ -248,6 +284,8 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
       busy={guide.busy}
       error={guide.error}
       notice={guide.notice}
+      modelHint={showModelHint}
+      onOpenModelSettings={showModelHint ? () => router.push("/settings") : undefined}
       portraitFailed={portraitFailed}
       compact={compact}
       collapsed={collapsed}
@@ -268,6 +306,7 @@ function AccountGuide({ userId, pathname }: { userId?: string; pathname: string 
         const found = target.relocate();
         setRelocateFailedFor(found ? null : `${step.id}:${target.status}`);
       }}
+      onCollapse={() => setCollapsed(true)}
       onExpand={() => setCollapsed(false)}
       onOpenDirectory={guide.openDirectory}
       onCapability={onCapability}

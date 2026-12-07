@@ -33,7 +33,16 @@
 .round { border-radius: 999px; }
 .pill { border-radius: 999px; }
 .box { border-radius: 5px; }
-.arrow { position: fixed; width: 14px; height: 14px; border-right: 2px solid #e8c886; border-bottom: 2px solid #e8c886; transform: rotate(45deg); pointer-events: none; }
+.arrow {
+  position: fixed;
+  z-index: 82;
+  width: 12px;
+  height: 12px;
+  border-right: 2px solid #e8c886;
+  border-bottom: 2px solid #e8c886;
+  background: #16231f;
+  pointer-events: none;
+}
 
 /* Guide card: dialogue + one instruction + controls. */
 .card {
@@ -60,6 +69,37 @@
 .counter { margin-left: auto; font-size: 11px; color: #a89b7d; }
 .stepTitle { margin: 0; font-size: 17px; font-weight: 400; letter-spacing: .05em; color: #f0dfbb; }
 .close { border: 0; background: none; color: #d8c399; font-size: 22px; line-height: 1; padding: 2px 6px; min-width: 44px; min-height: 44px; cursor: pointer; }
+.minimize { border: 0; background: none; color: #a89b7d; font-size: 16px; line-height: 1; padding: 2px 6px; min-width: 36px; min-height: 44px; cursor: pointer; }
+.minimize:hover { color: #f0dfbb; }
+.chapterRail { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-block: 2px; }
+.chapterDot { height: 3px; border-radius: 2px; background: #e8c88626; transition: background-color .25s ease; }
+.chapterDone { background: #c9a66799; }
+.chapterNow { background: #f4d694; box-shadow: 0 0 8px #e8c88666; }
+.modelHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border-left: 2px solid #d7ad71;
+  background: #c6a25a18;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f0d7b1;
+}
+.modelHint button {
+  font: inherit;
+  cursor: pointer;
+  padding: 4px 10px;
+  min-height: 32px;
+  border-radius: 3px;
+  border: 1px solid #c2a16b88;
+  background: #97834b30;
+  color: #fae6be;
+  font-size: 12px;
+}
 .dialogue { margin: 0; font-size: 14px; line-height: 1.75; letter-spacing: .02em; }
 .dialogue p { margin: 0 0 6px; }
 .dialogue p:last-child { margin: 0; }

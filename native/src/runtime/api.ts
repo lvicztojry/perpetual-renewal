@@ -6,7 +6,12 @@ import { snapshot } from "./codec";
 import { markLocalRequest } from "./request-origin";
 
 type RouteModule = Record<string, (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>>;
-const modules = import.meta.glob<RouteModule>(["../../../src/app/api/**/route.ts", "!../../../src/app/api/auth/**/route.ts", "!../../../src/app/api/proactive/groups/run/route.ts"]);
+const modules = import.meta.glob<RouteModule>([
+  "../../../src/app/api/**/route.ts",
+  "!../../../src/app/api/auth/**/route.ts",
+  "!../../../src/app/api/proactive/groups/run/route.ts",
+  "!../../../src/app/api/world/coop/**/route.ts"
+]);
 const routes = Object.entries(modules).map(([path, load]) => {
   const names: string[] = [];
   const source = path.replace(/^.*\/src\/app/, "").replace(/\/route\.ts$/, "").replace(/\[([^\]]+)\]/g, (_, name) => { names.push(name); return "([^/]+)"; });

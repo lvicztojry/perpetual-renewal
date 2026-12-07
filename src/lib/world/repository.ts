@@ -5,6 +5,7 @@ import { shouldUseMemoryFallback } from "@/lib/persistence/memory-fallback";
 import type { CompanionRecord, MemoryRecord } from "@/lib/renewal/types";
 import { lockWorkspaceOwner } from "@/lib/users/lock-workspace-owner";
 import { conflict, missing } from "./rules";
+import { viewWeaponDuel } from "./weapon-duel";
 import type { StoredWorld, WorldState, WorldView } from "./types";
 
 export type WorldPerson = CompanionRecord;
@@ -31,14 +32,66 @@ const memoryPeople = (userId: string): WorldPerson[] =>
   clone((globalThis.renewalStore?.companions ?? []).filter(p => p.userId === userId));
 
 export function publicWorld(world: StoredWorld): WorldView {
-  const { clientRequestId, lastActionId, actionLog, talkTurns, ...view } = clone(world);
+  const { clientRequestId, lastActionId, actionLog, talkTurns, zodiacGame, ...view } = clone(world);
   void clientRequestId; void lastActionId; void actionLog; void talkTurns;
-  return view;
+  if (!zodiacGame) return { ...view, zodiacGame };
+  const { weaponDuel, ...publicSession } = zodiacGame;
+  return { ...view, zodiacGame: weaponDuel ? { ...publicSession, weaponDuelView: viewWeaponDuel(weaponDuel) } : publicSession };
 }
 
 function bumpRevision(before: StoredWorld, after: StoredWorld): StoredWorld {
   if (JSON.stringify(before) === JSON.stringify({ ...after, revision: before.revision, updatedAt: before.updatedAt })) return before;
   return { ...after, revision: before.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+function createVol3TestWorld(userId: string, base: StoredWorld): StoredWorld {
+  const iso = new Date().toISOString();
+  return {
+    ...base,
+    userId,
+    roomId: "room-ashpit",
+    x: 10,
+    y: 50,
+    facing: "right",
+    abilities: ["origin", "shift", "craft", "leap", "verdant", "keen_ear", "snatch", "blaze", "gale"],
+    dao: 99,
+    inventory: { stone: 12, plank: 8, timber: 12, parts: 12, lantern_post: 4, flower_box: 4, fence: 6 },
+    rooms: [
+      { id: "room-cabin", name: "起始小屋", templateId: "cabin", createdAt: iso },
+      { id: "room-oldcity", name: "旧城环", templateId: "oldcity", createdAt: iso },
+      { id: "room-rustyard", name: "锈铁仓库区", templateId: "rustyard", createdAt: iso },
+      { id: "room-rainport", name: "沉雨黄门镇", templateId: "rainport", createdAt: iso },
+      { id: "room-mistport", name: "迷雾沉船港", templateId: "mistport", createdAt: iso },
+      { id: "room-ashpit", name: "炽灰矿坑", templateId: "ashpit", createdAt: iso },
+      { id: "room-deadwood", name: "枯林猎场", templateId: "deadwood", createdAt: iso }
+    ],
+    anchors: [
+      "oldcity:west", "oldcity:ring", "oldcity:canal", "oldcity:east",
+      "rustyard:gate", "rustyard:mid", "rustyard:furnace",
+      "rainport:pier", "rainport:bridge", "rainport:lighthouse",
+      "mistport:quay", "mistport:lighthouse", "mistport:drydock", "mistport:altar",
+      "ashpit:camp", "ashpit:hub", "ashpit:ring", "ashpit:hall",
+      "deadwood:outpost", "deadwood:canyon", "deadwood:yard", "deadwood:dais"
+    ],
+    clearedGames: [
+      "rustyard:ren_rat", "rustyard:ren_rabbit", "rustyard:di_goat", "rustyard:tian_goat",
+      "rainport:ren_snake", "rainport:ren_pig", "rainport:di_horse",
+      "mistport:ren_fog_snake", "mistport:ren_shadow_horse", "mistport:ren_harbor_snake",
+      "mistport:di_iron_pig", "mistport:di_jade_snake", "mistport:di_gold_pig", "mistport:tian_horse"
+    ],
+    metAllies: [
+      "ally:quiet_doctor", "ally:iron_guard", "ally:ash_scout",
+      "ally:ferryman", "ally:bookkeeper", "ally:lighthouse_keeper", "ally:salvager"
+    ],
+    events: [
+      {
+        id: randomUUID(),
+        kind: "anchor",
+        text: "【第三卷测试存档就绪】已通关前四章、觉醒全部 9 回响并站在「炽灰矿坑」(10,50)，可随时按 M 跃迁至炽灰矿坑 / 枯林猎场任意锚点体验全部 10 场第三卷生肖局！",
+        at: iso
+      }
+    ]
+  };
 }
 
 export class MemoryWorldRepository implements WorldRepository {
@@ -47,7 +100,12 @@ export class MemoryWorldRepository implements WorldRepository {
   async ensure(userId: string, seed: () => StoredWorld) {
     const existing = store().get(userId);
     if (existing) return { world: clone(existing), created: false };
-    const created = seed(); store().set(userId, clone(created));
+    const base = seed();
+    const created =
+      process.env.NODE_ENV !== "production" && process.env.VOL3_TEST_SEED === "1"
+        ? createVol3TestWorld(userId, base)
+        : base;
+    store().set(userId, clone(created));
     return { world: clone(created), created: true };
   }
   async mutate(userId: string, run: (world: StoredWorld, people: WorldPerson[]) => WorldChange) {

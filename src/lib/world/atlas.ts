@@ -17,6 +17,10 @@ import {
 } from "./maps";
 import { OLD_CITY } from "./regions/oldcity";
 import { RUSTYARD } from "./regions/rustyard";
+import { RAINPORT } from "./regions/rainport";
+import { MISTPORT } from "./regions/mistport";
+import { ASHPIT } from "./regions/ashpit";
+import { DEADWOOD } from "./regions/deadwood";
 
 export type WorldPoint = { x: number; y: number };
 
@@ -36,7 +40,7 @@ export type AreaTemplate = {
   doors: WorldDoor[];
   entry: WorldPoint;
   /** Presentational only: never read by `rules.ts`. */
-  ambience?: "interior" | "ash" | "crimson";
+  ambience?: "interior" | "ash" | "crimson" | "rain";
   /** Tiles the connectivity test is allowed to leave unreachable. */
   isolated?: WorldPoint[];
 };
@@ -46,7 +50,11 @@ const asRoom = (template: WorldRoomTemplate): AreaTemplate => ({ kind: "room", .
 /** Regions are kept in their own files, one per region. */
 export const REGION_TEMPLATES: Record<string, AreaTemplate> = {
   oldcity: OLD_CITY,
-  rustyard: RUSTYARD
+  rustyard: RUSTYARD,
+  rainport: RAINPORT,
+  mistport: MISTPORT,
+  ashpit: ASHPIT,
+  deadwood: DEADWOOD
 };
 
 /** Every place, by template id. Rooms keep their existing ids. */
@@ -77,7 +85,7 @@ export const AREA_BOUNDS = Object.values(AREAS).reduce(
  * route; 128 covers the current 72×44 region with room to spare. A test asserts
  * this stays at or above `cols + rows - 2`, so a bigger region fails loudly.
  */
-export const MAX_PATH_STEPS = 160;
+export const MAX_PATH_STEPS = 320;
 
 export type { TileKind, WorldDoor };
 export { TILE_LEGEND, doorAt, isWalkable, tileAt };

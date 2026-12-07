@@ -13,7 +13,21 @@ import type { DreamAction, DreamFragment, DreamGetResponse, DreamPostResponse, D
 import styles from "./dream-workspace.module.css";
 
 const scopes: Record<DreamScope, string> = { always: "平时就是这样", context: "只在类似情境中", occasional: "偶尔这样表达" };
-const questions = ["我今天有点累。", "这件事，我和你的想法不一样。", "刚才一直在忙，没回消息。", "突然想起以前的事情了。", "今天发生了一件挺开心的小事。"];
+const defaultQuestions = ["我今天有点累。", "这件事，我和你的想法不一样。", "刚才一直在忙，没回消息。", "突然想起以前的事情了。", "今天发生了一件挺开心的小事。"];
+function dreamQuestionsFor(kind?: CompanionProfile["relationshipKind"]): string[] {
+  switch (kind) {
+    case "MEMORIAL":
+      return ["今天路过我们以前常去的地方。", "突然很想问你，最近那边还好吗？", "我把以前的事又整理了一遍。", "今天有点累，想听你安慰我两句。", "有件开心的小事，想告诉你。"];
+    case "LOVER":
+      return ["刚才一直在忙，没顾上回你消息。", "我今天有点累，想靠一会儿。", "这件事，我和你的想法不一样。", "突然有点想你了。", "今天发生了一件挺开心的小事。"];
+    case "FAMILY":
+      return ["最近工作挺忙的，还没来得及好好吃饭。", "突然想起以前家里的旧事了。", "这件事，我还是想按自己的想法来。", "今天有点累。", "今天有件挺开心的事想告诉你。"];
+    case "MENTOR":
+      return ["这件事我有点拿不准，想听听你的判断。", "你的看法我不太认同，我觉得还可以换个角度。", "最近状态有点低迷。", "今天完成了一件一直拖着的事。", "突然想起你以前说过的一句话。"];
+    default:
+      return defaultQuestions;
+  }
+}
 const maxRounds = 20;
 type Review = { kind: "apply"; state: DreamState } | { kind: "restore"; state: DreamState; version: DreamVersion } | { kind: "discard"; state: DreamState } | { kind: "rebase"; state: DreamState; expectedCompanionUpdatedAt: string };
 class DreamUiError extends Error {}
@@ -259,7 +273,7 @@ export function DreamWorkspace({ companionId }: { companionId: string }) {
         {active ? <form onSubmit={generate}>
           <div className={styles.modeRow}><div className={styles.modes} aria-label="入梦模式"><button type="button" aria-pressed={mode === "compare"} disabled={paused} onClick={() => setMode("compare")}>对比选择</button><button type="button" aria-pressed={mode === "free"} disabled={paused} onClick={() => setMode("free")}>自由试聊</button></div><span className={styles.hint}>{dream.rounds.length} / {maxRounds} 轮 · 本次入梦容量</span></div>
           <p className={styles.hint}>{dream.rounds.length >= maxRounds ? "本次已达到 20 轮上限，无法再听取新回响，梦境不会自动结束。仍可补录已有回响的反馈、整理片段；点击“结束入梦”预览并确认应用后，可再次进入新的梦境。" : "每次入梦最多 20 轮。记录后可继续填写情境；只有点击“听听回响”才会生成下一轮。"}</p>
-          <div className={styles.questions}>{questions.map((question) => <button className={styles.question} key={question} type="button" disabled={paused} onClick={() => setMessage(question)}>{question}</button>)}</div>
+          <div className={styles.questions}>{dreamQuestionsFor(companion?.relationshipKind).map((question) => <button className={styles.question} key={question} type="button" disabled={paused} onClick={() => setMessage(question)}>{question}</button>)}</div>
           <label className={styles.field} data-guide="dream-situation">梦中情境<textarea ref={situationInput} aria-label="梦中情境" rows={3} value={message} maxLength={2000} disabled={paused} onChange={(event) => setMessage(event.target.value)} placeholder="说一句话，看看 TA 会如何回应。" /></label>
           <div className={styles.actions}><button className={styles.primary} data-guide="dream-generate" disabled={paused || Boolean(feedback) || Boolean(correction.trim()) || !message.trim() || dream.rounds.length >= maxRounds}>听听回响</button></div>
         </form> : dream ? <div className={styles.actions}><a className={styles.primary} href={`/?companion=${encodeURIComponent(companionId)}`}>返回聊天，见见 TA</a></div> : null}

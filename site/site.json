@@ -25,10 +25,15 @@
       "requirement": "电脑运行应用，手机连同一 Wi-Fi 后访问电脑的局域网地址，两端登录同一个账号",
       "note": "暂时未部署到公网，仅支持局域网内试用。",
       "offlineLabel": "仅局域网",
-      "file": "",
       "url": "",
-      "size": null,
-      "sha256": ""
+      "package": {
+        "url": "",
+        "file": "",
+        "size": null,
+        "sha256": "",
+        "requirement": "自有主机 · Node.js、Docker Engine 和 Docker Compose 2.30.0 及以上 · HTTPS 域名和可用的 80、443 端口。",
+        "note": "解压后按包内 README 初始化并填写 SMTP，之后运行 node deploy/up.mjs 启动。PostgreSQL 由部署包提供，模型 Key 由用户在设置页配置。"
+      }
     }
   },
   "people": [

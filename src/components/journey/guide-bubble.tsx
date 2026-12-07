@@ -17,7 +17,34 @@ const steps: Record<CourseStep["kind"], string> = {
   input: "写一点什么", action: "完成这一步", wait: "等一等", review: "核对一下"
 };
 
-type Placement = { left: number; top: number; width: number };
+type Placement = { left: number; top: number; width: number; height?: number };
+
+/** Compute a subtle pointer position on the edge of the card facing the highlighted target. */
+function computePointer(rect: TargetRect | null, placement: Placement): { left: number; top: number; angle: number } | null {
+  if (!rect) return null;
+  const cardH = placement.height ?? 220;
+  const cardCenterX = placement.left + placement.width / 2;
+  const cardCenterY = placement.top + cardH / 2;
+  const targetCenterX = rect.x + rect.width / 2;
+  const targetCenterY = rect.y + rect.height / 2;
+  const dx = targetCenterX - cardCenterX;
+  const dy = targetCenterY - cardCenterY;
+  const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const onLeft = dx < 0;
+    return {
+      left: onLeft ? placement.left - 6 : placement.left + placement.width - 6,
+      top: clamp(targetCenterY - 6, placement.top + 16, placement.top + cardH - 28),
+      angle: onLeft ? 135 : -45
+    };
+  }
+  const onTop = dy < 0;
+  return {
+    left: clamp(targetCenterX - 6, placement.left + 16, placement.left + placement.width - 28),
+    top: onTop ? placement.top - 6 : placement.top + cardH - 6,
+    angle: onTop ? -135 : 45
+  };
+}
 
 /** Choose the side with the most room, then clamp into the visual viewport. */
 export function placeCard(rect: TargetRect | null, card: { width: number; height: number }, viewport: { width: number; height: number }) {
@@ -79,6 +106,8 @@ export type GuideBubbleProps = {
   busy: boolean;
   error: string;
   notice: string;
+  modelHint?: boolean;
+  onOpenModelSettings?: () => void;
   portraitFailed: boolean;
   compact: boolean;
   collapsed: boolean;
@@ -97,6 +126,7 @@ export type GuideBubbleProps = {
   onSkipCourse: () => void;
   onDismiss: () => void;
   onRelocate: () => void;
+  onCollapse?: () => void;
   onExpand: () => void;
   onOpenDirectory: () => void;
   /** Optional capability the page offers as a recovery path (never a silent write). */
@@ -109,9 +139,9 @@ export type GuideBubbleProps = {
 
 export function GuideBubble(props: GuideBubbleProps) {
   const {
-    step, stepNumber, stepTotal, target: primaryTarget, policy, busy, error, notice, portraitFailed, compact, collapsed,
+    step, stepNumber, stepTotal, target: primaryTarget, policy, busy, error, notice, modelHint, onOpenModelSettings, portraitFailed, compact, collapsed,
     canBack, canSkipStep, unmetRequirement, reuseCompanion, relocateFailed, onConfirm, onBack, onSkipStep, onPause,
-    onSkipCourse, onDismiss, onRelocate, onExpand, onOpenDirectory, onCapability, capabilityLabel,
+    onSkipCourse, onDismiss, onRelocate, onCollapse, onExpand, onOpenDirectory, onCapability, capabilityLabel,
     onReuse, host
   } = props;
   const [answer, setAnswer] = useState("");
@@ -156,9 +186,20 @@ export function GuideBubble(props: GuideBubbleProps) {
     setMaxHeight(limit);
     const box = { width: card.offsetWidth, height: Math.min(card.offsetHeight, limit) };
     const rect = rectX === undefined ? null : { x: rectX, y: rectY!, width: rectWidth!, height: rectHeight! };
-    setPlacement({ ...placeCard(rect, box, viewport), width: box.width });
+    setPlacement({ ...placeCard(rect, box, viewport), width: box.width, height: box.height });
     setViewportSize(current => current.width === viewport.width && current.height === viewport.height ? current : viewport);
   }, [rectX, rectY, rectWidth, rectHeight, compact, collapsed, error, notice, viewportVersion]);
+
+  useEffect(() => {
+    if (!onCollapse) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (collapsed) onExpand();
+      else onCollapse();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [collapsed, onCollapse, onExpand]);
 
   // Move focus only for guided steps and only when focus is outside the target.
   useEffect(() => {
@@ -201,10 +242,21 @@ export function GuideBubble(props: GuideBubbleProps) {
         </> : null}
         <span className={styles.name} id={titleId}>余念安{compact ? "" : " · 旧城守灯人"}</span>
         <span className={styles.counter}>{stepNumber} / {stepTotal}</span>
+        {!collapsed && onCollapse ? <button className={styles.minimize} type="button" aria-label="折叠为单行提示" onClick={onCollapse}>—</button> : null}
         <button className={styles.close} type="button" aria-label="收起本次引导展示" onClick={onDismiss}>×</button>
       </div>
       <h2 className={styles.stepTitle}>{step.title ?? (step.chapter ? chapterTitles[step.chapter] : steps[step.kind])}</h2>
-      <div className={styles.progress} aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
+      {step.chapter ? (
+        <div className={styles.chapterRail} aria-hidden="true">
+          {(Object.keys(chapterTitles) as Array<keyof typeof chapterTitles>).map((key, idx, all) => {
+            const currentIdx = all.indexOf(step.chapter!);
+            const state = idx < currentIdx ? styles.chapterDone : idx === currentIdx ? styles.chapterNow : "";
+            return <span key={key} className={`${styles.chapterDot} ${state}`} title={chapterTitles[key]} />;
+          })}
+        </div>
+      ) : (
+        <div className={styles.progress} aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
+      )}
       {collapsed ? <button className={styles.expand} type="button" onClick={onExpand} data-guide-focus>{step.instruction ?? step.dialogue[0]}</button> : (
         <>
           <div className={styles.dialogue} id={bodyId}>
@@ -212,6 +264,12 @@ export function GuideBubble(props: GuideBubbleProps) {
             {step.choices?.find(choice => choice.label === answer) ? <p className={styles.reply}>“{step.choices.find(choice => choice.label === answer)!.reply}”</p> : null}
           </div>
           {step.instruction ? <p className={styles.instruction}>{step.instruction}</p> : null}
+          {modelHint ? (
+            <div className={styles.modelHint} role="status">
+              <span>当前尚未配置模型，TA 可能暂时无法真正回话。</span>
+              {onOpenModelSettings ? <button type="button" onClick={onOpenModelSettings}>去配置模型</button> : null}
+            </div>
+          ) : null}
           {notice ? <p className={styles.waiting} role="status">{notice}</p> : null}
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           {missing || unmetRequirement ? (
@@ -279,10 +337,12 @@ export function GuideBubble(props: GuideBubbleProps) {
   // Inside an open native dialog, the card must live within that dialog's subtree:
   // `showModal()` puts the dialog in the browser top layer, which no external z-index
   // can cover. Positioning is still viewport-fixed, so geometry is unchanged.
+  const pointer = computePointer(target.rect, placement);
   const content = <>
     <div className={styles.overlay} data-journey-overlay data-policy={policy}>
       {target.rect ? <Shade rect={target.rect} /> : null}
       {target.rect ? <Pulse rect={target.rect} rounded={rounded} /> : null}
+      {pointer ? <div className={styles.arrow} style={{ left: pointer.left, top: pointer.top, transform: `rotate(${pointer.angle}deg)` }} aria-hidden="true" /> : null}
       {portrait ? (portraitFailed
         ? <div className={styles.portraitFallback} style={{ left: portrait.left, bottom: portrait.bottom }} aria-hidden="true" data-guide-portrait="fallback">余念安</div>
         : <>

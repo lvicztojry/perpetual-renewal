@@ -1,20 +1,36 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export function initializeCloud(directory, { url: input, emails: inputEmails }) {
-  const url = new URL(input);
-  if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.port || isIP(url.hostname) || !url.hostname.includes(".") || !/^[a-z0-9.-]+$/.test(url.hostname)) {
+export const configPaths = ["cloud.env", "scheduler.env", "site.env", ".secrets/db_password"];
+
+export function cloudIdentity({ url: input, emails: inputEmails }) {
+  const url = URL.canParse(input) ? new URL(input) : null;
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.port || isIP(url.hostname) || !url.hostname.includes(".") || !/^[a-z0-9.-]+$/.test(url.hostname)) {
     throw new Error("Use the final HTTPS domain, without a path, port or credentials.");
   }
   const emails = [...new Set(String(inputEmails || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean))];
   if (!emails.length || emails.some(email => email.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email) || /[\r\n]/.test(email))) {
     throw new Error("Provide a comma-separated list of invited email addresses.");
   }
-  const paths = ["cloud.env", "scheduler.env", "site.env", ".secrets/db_password"];
-  if (paths.some(path => existsSync(join(directory, path)))) throw new Error("Cloud configuration exists; no files were overwritten.");
+  return { url, emails };
+}
+
+export function existingConfigPaths(directory) {
+  const secrets = lstatSync(join(directory, ".secrets"), { throwIfNoEntry: false });
+  if (secrets && !secrets.isDirectory()) throw new Error("deploy/.secrets must be a local directory.");
+  return configPaths.filter(path => {
+    const stat = lstatSync(join(directory, path), { throwIfNoEntry: false });
+    if (stat && !stat.isFile()) throw new Error(`deploy/${path} must be a regular file.`);
+    return Boolean(stat);
+  });
+}
+
+export function initializeCloud(directory, settings) {
+  const { url, emails } = cloudIdentity(settings);
+  if (existingConfigPaths(directory).length) throw new Error("Cloud configuration exists; no files were overwritten.");
   mkdirSync(join(directory, ".secrets"), { recursive: true, mode: 0o700 });
   const secret = () => randomBytes(32).toString("hex");
   const password = secret();
@@ -48,7 +64,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const value = flag => args[args.indexOf(flag) + 1];
     if (!args.includes("--url") || !args.includes("--emails")) throw new Error("Usage: node deploy/init.mjs --url https://YOUR_DOMAIN --emails owner@example.com,friend@example.com");
     initializeCloud(fileURLToPath(new URL("./", import.meta.url)), { url: value("--url"), emails: value("--emails") });
-    console.log("Cloud files created. Fill in mail and default model settings in deploy/cloud.env. No secret values were printed.");
+    console.log("Cloud files created. Fill in SMTP settings in deploy/cloud.env, then run node deploy/up.mjs. A shared model key is optional.");
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

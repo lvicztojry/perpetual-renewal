@@ -91,7 +91,11 @@ export const OLD_CITY: AreaTemplate = {
     // of ground by the dead screen.
     { x: 69, y: 20, to: "hill", entry: { x: 10, y: 4 }, art: "arch" },
     // North-east outer gate leading to Outer Region 1: Rustyard (Zodiac trials).
-    { x: 69, y: 12, to: "rustyard", entry: { x: 3, y: 26 }, art: "arch" }
+    { x: 69, y: 12, to: "rustyard", entry: { x: 3, y: 26 }, art: "arch" },
+    // East shelter's solitary Yellow Door leading to Outer Region 2: Rainport (Volume 2 · Chapter 3).
+    { x: 62, y: 21, to: "rainport", entry: { x: 3, y: 27 }, art: "door" },
+    // Canon Faction HQ: Tiantangkou Council Hall entrance (west of central bell plaza).
+    { x: 29, y: 22, to: "hq_tiantangkou", entry: { x: 7, y: 9 }, art: "door" }
   ],
   entry: { x: 5, y: 22 }
 };

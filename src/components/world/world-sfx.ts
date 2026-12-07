@@ -5,7 +5,7 @@
  * Zero external audio assets; silently no-ops if muted or AudioContext is unavailable.
  */
 
-export type WorldSfxKind = "step" | "door" | "anchor" | "pick" | "quest";
+export type WorldSfxKind = "step" | "door" | "anchor" | "pick" | "quest" | "duel";
 
 let audioCtx: AudioContext | null = null;
 let mutedState = false;
@@ -65,6 +65,9 @@ export function playWorldSfx(kind: WorldSfxKind) {
       tone(440, 0.25, 0.05, "triangle", 0);
       tone(554.37, 0.28, 0.05, "triangle", 0.09);
       tone(659.25, 0.42, 0.055, "sine", 0.18);
+      break;
+    case "duel":
+      tone(1220, 0.09, 0.027, "sine", 0, 985);
       break;
   }
 }

@@ -41,10 +41,17 @@ export function ashParticles(width: number, height: number, frame: number, count
  * Apocalyptic crimson-rust sky of 终焉之地 (inspired by cracked dome & ember skyline),
  * gradually softening toward warm twilight amber as the player restores the world (`renewal` 0..1).
  */
-export function drawSky(ctx: CanvasRenderingContext2D, width: number, height: number, renewal = 0, crimson = false) {
-  const r = crimson ? 0 : Math.max(0, Math.min(1, renewal));
+export function drawSky(ctx: CanvasRenderingContext2D, width: number, height: number, renewal = 0, crimson = false, rain = false) {
+  const r = crimson || rain ? 0 : Math.max(0, Math.min(1, renewal));
   const sky = ctx.createLinearGradient(0, 0, 0, height);
-  if (crimson) {
+  if (rain) {
+    // Stormy slate-crimson rain sky for Rainport (Volume 2 · Chapter 3)
+    sky.addColorStop(0, "#0b111a");
+    sky.addColorStop(0.32, "#192636");
+    sky.addColorStop(0.68, "#2b3b4c");
+    sky.addColorStop(0.9, "#5c3b42");
+    sky.addColorStop(1, "#7d4b4a");
+  } else if (crimson) {
     // Canon untamed End-Land: oppressive blood-crimson sky & pulsing dark-red horizon
     sky.addColorStop(0, "#140406");
     sky.addColorStop(0.28, "#3e0a0e");
@@ -191,6 +198,24 @@ export function drawHaze(ctx: CanvasRenderingContext2D, width: number, height: n
 
 export type TimeMood = "dawn" | "dusk" | "night";
 
+/** Animated slanting rain streaks & ground splash glints for stormy regions like Rainport. */
+export function drawRain(ctx: CanvasRenderingContext2D, width: number, height: number, frame: number) {
+  ctx.save();
+  ctx.strokeStyle = "rgba(182, 214, 240, 0.34)";
+  ctx.lineWidth = 1;
+  const count = 48;
+  for (let i = 0; i < count; i += 1) {
+    const speed = 3.2 + noise(i, 19) * 2.4;
+    const x0 = ((noise(i, 13) * width - frame * 0.9) % width + width) % width;
+    const y0 = ((noise(i, 17) * height + frame * speed) % height + height) % height;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 - 2.5, y0 + 8);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** Subtle radial vignette and color-grade tint per area, time mood, and world renewal progress. */
 export function drawAtmosphere(
   ctx: CanvasRenderingContext2D,
@@ -209,7 +234,8 @@ export function drawAtmosphere(
     plaza: "rgba(168, 88, 66, 0.07)",
     hill: "rgba(152, 92, 68, 0.06)",
     oldcity: `rgba(186, 62, 42, ${(0.04 + 0.11 * crimsonStrength).toFixed(3)})`,
-    rustyard: "rgba(178, 28, 26, 0.24)"
+    rustyard: "rgba(178, 28, 26, 0.24)",
+    rainport: "rgba(38, 68, 98, 0.22)"
   };
   const tint = tints[templateId];
   if (tint) {

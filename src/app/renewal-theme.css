@@ -77,6 +77,12 @@ input::placeholder, textarea::placeholder { color: #aaa596; opacity: 1; }
 .field span, .relationship-type-card span { color: #c8bfad; font-weight: 500; }
 .field input, .field select, .field textarea { background: #1f211c; border-color: #504d40; }
 .field input, .field select { min-height: 43px; }
+.personality-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.preset-chip { cursor: pointer; padding: 4px 10px; border-radius: 999px; border: 1px solid #5c5340; background: #26261f; color: #cfc3ab; font-size: 12px; }
+.preset-chip:hover:not(:disabled) { border-color: #b59a6e; background: #373124; color: #f0e1c2; }
+.advanced-fields { border: 1px solid #484638; border-radius: 4px; background: #1e201b; padding: 10px 12px; }
+.advanced-fields > summary { cursor: pointer; font-size: 13px; color: #cbb996; letter-spacing: .04em; }
+.advanced-fields-body { margin-top: 12px; }
 .auth-shell { background: linear-gradient(90deg,#191a18ee,#191a1888),url('/visuals/chat-room.webp') center / cover fixed; }
 .auth-panel { background: #22231ee8; border-color: #74634466; padding: 32px; border-radius: 10px; box-shadow: 0 20px 90px #0006; }
 .auth-panel h1 { font-family: "Songti SC",SimSun,serif; font-weight: 400; letter-spacing: .08em; }

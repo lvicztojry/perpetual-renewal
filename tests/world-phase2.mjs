@@ -34,13 +34,14 @@ const rustyard = atlas.areaOf("rustyard");
 assert.ok(rustyard && rustyard.kind === "region", "rustyard region exists");
 assert.equal(rustyard.ambience, "crimson");
 const w = rustyard.grid[0].length, h = rustyard.grid.length;
-assert.equal(w, 84);
-assert.equal(h, 52);
+assert.equal(w, 128);
+assert.equal(h, 80);
 for (const [y, row] of rustyard.grid.entries()) {
   assert.equal(row.length, w, `rustyard row ${y} width`);
 }
 for (const trial of zodiac.ZODIAC_TRIALS) {
-  assert.ok(maps.isWalkable(maps.tileAt(rustyard, trial.x, trial.y)), `trial ${trial.id} stands on walkable tile (${trial.x},${trial.y})`);
+  const area = atlas.areaOf(trial.areaId);
+  assert.ok(area && maps.isWalkable(maps.tileAt(area, trial.x, trial.y)), `trial ${trial.id} stands on walkable tile (${trial.x},${trial.y})`);
 }
 for (const ally of allies.storyAlliesOf("rustyard")) {
   assert.ok(maps.isWalkable(maps.tileAt(rustyard, ally.x, ally.y)), `story ally ${ally.id} stands on walkable tile (${ally.x},${ally.y})`);

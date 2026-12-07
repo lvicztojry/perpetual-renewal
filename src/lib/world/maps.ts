@@ -40,7 +40,7 @@ export type WorldDoor = {
 
 export type WorldRoomTemplate = {
   /** Rooms keep their literal ids; a region's id lives in `areas.ts`. */
-  id: "cabin" | "station" | "street" | "plaza" | "hill" | "room";
+  id: "cabin" | "station" | "street" | "plaza" | "hill" | "room" | "hq_tiantangkou" | "hq_jidao" | "hq_cat";
   name: string;
   /** What the guide calls this place before it has been visited. */
   tease: string;
@@ -235,6 +235,89 @@ export const ROOM_TEMPLATES: Record<WorldRoomTemplate["id"], WorldRoomTemplate> 
     crossings: [],
     doors: [{ x: 3, y: 6, to: "cabin", entry: { x: 6, y: 7 } }],
     entry: { x: 3, y: 5 }
+  },
+  hq_tiantangkou: {
+    id: "hq_tiantangkou",
+    name: "天堂口 · 废弃学校",
+    tease: "旧城环西侧一栋破败的废弃教学楼大教室，讲台、黑板与旧课桌仍在——楚天秋与天堂口众人以此为据点。",
+    grid: [
+      "##############",
+      "#..========..#",
+      "#..========..#",
+      "#............#",
+      "#..cc....cc..#",
+      "#..cc....cc..#",
+      "#............#",
+      "#..cc....cc..#",
+      "#.....cc.....#",
+      "#.....cc.....#",
+      "#######D######"
+    ],
+    spawns: [
+      { itemId: "table", x: 7, y: 2, state: "on-floor" },
+      { itemId: "bench", x: 3, y: 5, state: "on-floor" },
+      { itemId: "bench", x: 10, y: 5, state: "on-floor" },
+      { itemId: "shelf", x: 1, y: 1, state: "on-floor" },
+      { itemId: "shelf", x: 12, y: 1, state: "on-floor" }
+    ],
+    crossings: [],
+    doors: [{ x: 7, y: 10, to: "oldcity", entry: { x: 29, y: 23 }, art: "door" }],
+    entry: { x: 7, y: 9 }
+  },
+  hq_jidao: {
+    id: "hq_jidao",
+    name: "极道 · 暗线接头室",
+    tease: "极道成员向来单线潜伏、不设公开总舵；此处是燕知春与核心暗子在锈铁仓库深处留下的隐秘接头暗室。",
+    grid: [
+      "##############",
+      "#............#",
+      "#..========..#",
+      "#..=......=..#",
+      "#..=......=..#",
+      "#..========..#",
+      "#............#",
+      "#............#",
+      "#.....cc.....#",
+      "#.....cc.....#",
+      "#######D######"
+    ],
+    spawns: [
+      { itemId: "table", x: 7, y: 4, state: "on-floor" },
+      { itemId: "crate", x: 1, y: 2, state: "on-floor" },
+      { itemId: "shelf", x: 12, y: 2, state: "on-floor" }
+    ],
+    crossings: [],
+    doors: [{ x: 7, y: 10, to: "rustyard", entry: { x: 44, y: 25 }, art: "door" }],
+    entry: { x: 7, y: 9 }
+  },
+  hq_cat: {
+    id: "hq_cat",
+    name: "猫队 · 废弃监狱",
+    tease: "小说初期由钱五（钱多多）统筹的猫队大本营：废弃监狱六间牢房敞开，五号至二十一号共十七名成员齐聚于此，前四号床位空着等待故人归来。",
+    grid: [
+      "################",
+      "#...#......#...#",
+      "#...#......#...#",
+      "#..............#",
+      "#...#......#...#",
+      "#...#......#...#",
+      "#......cc......#",
+      "#...#......#...#",
+      "#...#......#...#",
+      "#......==......#",
+      "#......==......#",
+      "########D#######"
+    ],
+    spawns: [
+      { itemId: "table", x: 7, y: 5, state: "on-floor" },
+      { itemId: "bed", x: 1, y: 1, state: "on-floor" },
+      { itemId: "bed", x: 14, y: 1, state: "on-floor" },
+      { itemId: "crate", x: 1, y: 7, state: "on-floor" },
+      { itemId: "bench", x: 14, y: 8, state: "on-floor" }
+    ],
+    crossings: [],
+    doors: [{ x: 8, y: 11, to: "rainport", entry: { x: 24, y: 35 }, art: "door" }],
+    entry: { x: 8, y: 10 }
   }
 };
 

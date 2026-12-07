@@ -25,7 +25,8 @@ export const ABILITY_CATALOG = {
   leap: createHeardAbility("跃迁", "在任意位置发动，一步跨到已点亮的传送锚点"),
   verdant: createHeardAbility("茂木", "在灰烬与荒地上催生青草、野花与绿树，逐步复苏终焉之地"),
   keen_ear: createHeardAbility("灵闻", "听见隐匿的回响波动与谎言破绽，看穿羊局虚实与暗门"),
-  snatch: createHeardAbility("探囊", "隔空取物，无视栅栏与距离直接取回「道」、钥匙与物件")
+  snatch: createHeardAbility("探囊", "隔空取物，无视栅栏与距离直接取回「道」、钥匙与物件"),
+  blaze: createHeardAbility("爆燃", "引爆赤红余烬与烈焰冲击，在战斗中轰出高额爆发与持续灼烧")
 } as const;
 
 export type AbilityKind = keyof typeof ABILITY_CATALOG;

@@ -12,8 +12,10 @@ import { isWalkable, tileAt, type TileKind, type WorldDoor } from "@/lib/world/m
 import { areaOf } from "@/lib/world/atlas";
 import { doorLocked, encounterGuide, worldRenewalScore } from "@/lib/world/rules";
 import { anchorsOf } from "@/lib/world/anchors";
+import { poisInArea } from "@/lib/world/exploration";
 import { residentsOf } from "@/lib/world/residents";
 import { storyAlliesOf, allyById } from "@/lib/world/allies";
+import { allFactionMapNpcsOf } from "@/lib/world/factions";
 import { vignettesOf } from "@/lib/world/vignettes";
 import { isTrialVisible, trialsOf } from "@/lib/world/zodiac-games";
 import type { WorldState } from "@/lib/world/types";
@@ -32,6 +34,7 @@ import {
   COMPANION_UP,
   DECOR_SPRITES,
   DOOR_SPRITE,
+  FACTION_NPC_SPRITES,
   FLOOR_SPRITE_B,
   ITEM_SPRITES,
   LUSH_FLOWER_SPRITE,
@@ -54,7 +57,7 @@ import {
 import { LANDMARK_SPRITES } from "./sprites";
 import { REGION_LANDMARKS } from "./landmarks";
 import { SCALE, TILE, cameraFor, tileAtPoint, visibleRange } from "./renderer-view";
-import { drawAmbientMotes, drawAsh, drawAtmosphere, drawHaze, drawSky, drawSkyline, noise, type TimeMood } from "./sky";
+import { drawAmbientMotes, drawAsh, drawAtmosphere, drawHaze, drawRain, drawSky, drawSkyline, noise, type TimeMood } from "./sky";
 import { drawExternalSprite, initExternalSprites } from "./sprite-loader";
 
 export { TILE, SCALE };
@@ -105,6 +108,32 @@ const DECOR: Partial<Record<string, { sprite: Sprite; x: number; y: number; glow
   room: [
     { sprite: DECOR_SPRITES.lantern, x: 3, y: 0, glow: true },
     { sprite: DECOR_SPRITES.rug, x: 3, y: 3 }
+  ],
+  hq_tiantangkou: [
+    { sprite: DECOR_SPRITES.window, x: 6, y: 0 },
+    { sprite: DECOR_SPRITES.lantern, x: 3, y: 0, glow: true },
+    { sprite: DECOR_SPRITES.lantern, x: 10, y: 0, glow: true },
+    { sprite: DECOR_SPRITES.rug, x: 5, y: 6 },
+    { sprite: DECOR_SPRITES.plant, x: 2, y: 1 },
+    { sprite: DECOR_SPRITES.plant, x: 11, y: 1 },
+    { sprite: DECOR_SPRITES.mat, x: 7, y: 9 }
+  ],
+  hq_jidao: [
+    { sprite: DECOR_SPRITES.lantern, x: 3, y: 0, glow: true },
+    { sprite: DECOR_SPRITES.lantern, x: 10, y: 0, glow: true },
+    { sprite: DECOR_SPRITES.rug, x: 5, y: 6 },
+    { sprite: DECOR_SPRITES.rubble, x: 1, y: 8 },
+    { sprite: DECOR_SPRITES.mat, x: 7, y: 9 }
+  ],
+  hq_cat: [
+    { sprite: DECOR_SPRITES.window, x: 4, y: 0 },
+    { sprite: DECOR_SPRITES.window, x: 9, y: 0 },
+    { sprite: DECOR_SPRITES.lantern, x: 2, y: 0, glow: true },
+    { sprite: DECOR_SPRITES.lantern, x: 11, y: 0, glow: true },
+    { sprite: DECOR_SPRITES.rug, x: 5, y: 7 },
+    { sprite: DECOR_SPRITES.plant, x: 1, y: 1 },
+    { sprite: DECOR_SPRITES.plant, x: 12, y: 1 },
+    { sprite: DECOR_SPRITES.mat, x: 7, y: 9 }
   ]
 };
 
@@ -299,6 +328,14 @@ export type WorldView = {
   actorVisuals?: Record<string, { x: number; y: number; facing?: "up" | "down" | "left" | "right" }>;
   /** Optional floating emote/speech indicator above a companion's head. */
   actorBubble?: { companionId: string; emote?: string; active: boolean } | null;
+  /** Optional Genshin-style golden story waypoint beacon (in-area tile coords). */
+  storyWaypoint?: { x: number; y: number; label: string } | null;
+  /** Reunited Cat Squad member ids that dynamically move into `hq_cat`. */
+  reunitedCatMembers?: string[];
+  /** Real-time co-op multiplayer peers currently in the same area. */
+  coopPeers?: { peerId: string; name: string; x: number; y: number; facing: "up" | "down" | "left" | "right"; emote?: string }[];
+  /** Exploration POI ids already collected/solved by the player. */
+  collectedPoiIds?: string[];
 };
 
 export function drawWorld(
@@ -318,6 +355,10 @@ export function drawWorld(
   const camOff = view?.cameraPixelOffset ?? { x: 0, y: 0 };
   const actorVisuals = view?.actorVisuals ?? null;
   const actorBubble = view?.actorBubble ?? null;
+  const storyWaypoint = view?.storyWaypoint ?? null;
+  const reunitedCatMembers = view?.reunitedCatMembers ?? [];
+  const coopPeers = view?.coopPeers ?? [];
+  const collectedPoiSet = new Set(view?.collectedPoiIds ?? []);
   const lampBoost = timeMood === "night" ? 1.3 : timeMood === "dawn" ? 0.85 : 1;
   const room = state.rooms.find(r => r.id === state.roomId);
   const template = room ? areaOf(room.templateId) : null;
@@ -330,7 +371,8 @@ export function drawWorld(
   const focus = state.encounter?.status === "active" ? state.encounter : state;
   const camera = cameraFor(gridWidth, gridHeight, Math.max(1, Math.round(width / TILE)), Math.max(1, Math.round(height / TILE)), focus);
   const crimson = template.ambience === "crimson";
-  const outdoor = template.ambience === "ash" || crimson;
+  const rain = template.ambience === "rain";
+  const outdoor = template.ambience === "ash" || crimson || rain;
   const reduced = frame === 0;
   const range = visibleRange(camera, gridWidth, gridHeight);
 
@@ -340,7 +382,7 @@ export function drawWorld(
 
   // Outside the region's outer wall there is skyline, not a void tile.
   if (outdoor) {
-    drawSky(ctx, width, height, renewal, crimson);
+    drawSky(ctx, width, height, renewal, crimson, rain);
     drawSkyline(ctx, width, height, camera);
   } else {
     ctx.fillStyle = "#0a0c0b";
@@ -479,10 +521,11 @@ export function drawWorld(
     const hoverObject = state.objects.some(o => o.roomId === state.roomId && o.x === hoverTile.x && o.y === hoverTile.y);
     const hoverActor = state.actors.some(a => a.roomId === state.roomId && a.x === hoverTile.x && a.y === hoverTile.y);
     const hoverAnchor = anchorsOf(template.id).some(a => a.x === hoverTile.x && (a.y === hoverTile.y || a.y - 1 === hoverTile.y));
+    const hoverPoi = poisInArea(template.id).some(p => p.x === hoverTile.x && p.y === hoverTile.y);
     if (hoverDoor) {
       const isArch = hoverDoor.art === "arch" || hoverDoor.art === "stairs";
       drawTileReticle(ctx, hoverTile.x, hoverTile.y, isArch ? "rgba(186, 244, 218, 0.92)" : "rgba(255, 234, 176, 0.92)", 0);
-    } else if (hoverObject || hoverActor || hoverAnchor) {
+    } else if (hoverObject || hoverActor || hoverAnchor || hoverPoi) {
       drawTileReticle(ctx, hoverTile.x, hoverTile.y, "rgba(255, 232, 180, 0.72)", 1);
     } else if (isWalkable(tileAt(template, hoverTile.x, hoverTile.y))) {
       drawTileReticle(ctx, hoverTile.x, hoverTile.y, "rgba(255, 232, 180, 0.36)", 1);
@@ -584,7 +627,7 @@ export function drawWorld(
     for (const ally of storyAlliesOf(template.id)) {
       if (state.activeAllyId === ally.id) continue; // drawn beside player when following
       if (ally.x < range.x0 - 1 || ally.x > range.x1 + 1 || ally.y < range.y0 - 1 || ally.y > range.y1 + 1) continue;
-      const sprite = ALLY_SPRITES[ally.id];
+      const sprite = (ALLY_SPRITES as Record<string, Sprite>)[ally.id] ?? ALLY_SPRITES["ally:ferryman"];
       if (!sprite) continue;
       if (!metSet.has(ally.id)) {
         const pulse = 0.5 + 0.5 * Math.sin(frame / 10 + ally.x);
@@ -599,7 +642,7 @@ export function drawWorld(
     // Active pixel-world ally trails cleanly without overlapping the player or any companion.
     if (state.activeAllyId) {
       const activeAlly = allyById(state.activeAllyId);
-      const sprite = activeAlly ? ALLY_SPRITES[activeAlly.id] : null;
+      const sprite = activeAlly ? ((ALLY_SPRITES as Record<string, Sprite>)[activeAlly.id] ?? ALLY_SPRITES["ally:ferryman"]) : null;
       if (activeAlly && sprite && template.id === activeAlly.areaId) {
         const dx = state.facing === "right" ? -1 : state.facing === "left" ? 1 : 0;
         const dy = state.facing === "down" ? -1 : state.facing === "up" ? 1 : 0;
@@ -635,6 +678,23 @@ export function drawWorld(
     ctx.drawImage(spriteCanvas(art), door.x * TILE, door.y * TILE);
   }
 
+  // Canon Faction NPCs (both inside HQ interior halls & roaming outdoor regions).
+  for (const fNpc of allFactionMapNpcsOf(template.id, reunitedCatMembers)) {
+    if (fNpc.x < range.x0 - 1 || fNpc.x > range.x1 + 1 || fNpc.y < range.y0 - 1 || fNpc.y > range.y1 + 1) continue;
+    const sprite = FACTION_NPC_SPRITES[fNpc.factionId];
+    if (!sprite) continue;
+    const pulse = 0.55 + 0.45 * Math.sin(frame / 14 + fNpc.x);
+    ctx.fillStyle = fNpc.color;
+    ctx.globalAlpha = 0.22 + 0.16 * pulse;
+    ctx.fillRect(fNpc.x * TILE + 1, fNpc.y * TILE + 10, TILE - 2, 6);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = fNpc.color;
+    ctx.fillRect(fNpc.x * TILE + 7, fNpc.y * TILE - 4, 2, 3);
+    drawShadow(ctx, fNpc.x * TILE, fNpc.y * TILE);
+    const bob = reduced ? 0 : (Math.floor((frame + fNpc.y * 7) / 32) % 2 === 0 ? 0 : -1);
+    ctx.drawImage(spriteCanvas(sprite), fNpc.x * TILE, fNpc.y * TILE + bob);
+  }
+
   for (const object of state.objects.filter(o => o.roomId === state.roomId)) {
     const sprite = ITEM_SPRITES[object.itemId];
     if (object.itemId === "fixed_lamp" || object.itemId === "lantern_post") drawLampGlow(ctx, object.x * TILE, object.y * TILE, frame, TILE * 2.4, 1.2 * lampBoost);
@@ -660,6 +720,76 @@ export function drawWorld(
       if (!drawExternalSprite(ctx, "tree", tx * TILE, top, LUSH_TREE_SPRITE.w, LUSH_TREE_SPRITE.h)) {
         ctx.drawImage(spriteCanvas(LUSH_TREE_SPRITE), tx * TILE, top);
       }
+    }
+  }
+
+  // Open-World Exploration POIs: Chests, Echo Puzzles, End-Land Shards & Lore Tablets.
+  for (const poi of poisInArea(template.id)) {
+    if (poi.x < range.x0 - 1 || poi.x > range.x1 + 1 || poi.y < range.y0 - 1 || poi.y > range.y1 + 1) continue;
+    const done = collectedPoiSet.has(poi.id);
+    const px = poi.x * TILE;
+    const py = poi.y * TILE;
+    const pulse = reduced ? 0.5 : (Math.sin(frame / 10 + poi.x) * 0.5 + 0.5);
+
+    if (poi.kind === "shard") {
+      if (done) continue; // Collected shards vanish cleanly
+      const bob = reduced ? 0 : Math.round(Math.sin(frame / 9 + poi.y) * 2);
+      ctx.fillStyle = `rgba(121, 226, 196, ${0.22 + pulse * 0.25})`;
+      ctx.beginPath();
+      ctx.arc(px + 8, py + 7 + bob, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#79e2c4";
+      ctx.beginPath();
+      ctx.moveTo(px + 8, py + 2 + bob);
+      ctx.lineTo(px + 12, py + 7 + bob);
+      ctx.lineTo(px + 8, py + 12 + bob);
+      ctx.lineTo(px + 4, py + 7 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fff7d6";
+      ctx.fillRect(px + 7, py + 5 + bob, 2, 3);
+    } else if (poi.kind === "chest") {
+      drawShadow(ctx, px, py);
+      if (!done) {
+        ctx.fillStyle = poi.tier === "precious"
+          ? `rgba(255, 214, 102, ${0.22 + pulse * 0.25})`
+          : `rgba(255, 230, 160, ${0.14 + pulse * 0.16})`;
+        ctx.beginPath();
+        ctx.arc(px + 8, py + 9, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const bodyCol = poi.tier === "precious" ? "#c99632" : poi.tier === "exquisite" ? "#7a8da8" : "#8c5c36";
+      const rimCol = poi.tier === "precious" ? "#ffe68a" : poi.tier === "exquisite" ? "#dce8f5" : "#d9b06a";
+      ctx.fillStyle = "#16110c";
+      ctx.fillRect(px + 2, py + 5, 12, 9);
+      ctx.fillStyle = done ? "#3d332a" : bodyCol;
+      ctx.fillRect(px + 3, py + (done ? 8 : 6), 10, done ? 5 : 7);
+      ctx.fillStyle = done ? "#6e6252" : rimCol;
+      ctx.fillRect(px + 3, py + (done ? 6 : 8), 10, 1);
+      ctx.fillRect(px + 7, py + 8, 2, 2);
+    } else if (poi.kind === "puzzle") {
+      drawShadow(ctx, px, py);
+      const glowCol = done ? "rgba(121, 226, 196, 0.32)" : `rgba(255, 152, 92, ${0.22 + pulse * 0.28})`;
+      ctx.fillStyle = glowCol;
+      ctx.beginPath();
+      ctx.arc(px + 8, py + 8, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1c1816";
+      ctx.fillRect(px + 3, py + 4, 10, 10);
+      ctx.fillStyle = done ? "#4e8f7b" : "#6b5446";
+      ctx.fillRect(px + 4, py + 5, 8, 8);
+      ctx.fillStyle = done ? "#a8ffe2" : "#ffbe73";
+      ctx.fillRect(px + 6, py + 7, 4, 4);
+    } else if (poi.kind === "lore") {
+      drawShadow(ctx, px, py);
+      ctx.fillStyle = "#18191e";
+      ctx.fillRect(px + 4, py + 3, 8, 11);
+      ctx.fillStyle = done ? "#5d646e" : "#85909e";
+      ctx.fillRect(px + 5, py + 4, 6, 9);
+      ctx.fillStyle = done ? "#9eaab8" : "#ffe49e";
+      ctx.fillRect(px + 6, py + 6, 4, 1);
+      ctx.fillRect(px + 6, py + 8, 4, 1);
+      ctx.fillRect(px + 6, py + 10, 3, 1);
     }
   }
 
@@ -741,6 +871,33 @@ export function drawWorld(
     ctx.fillRect(at.x * TILE + 6, at.y * TILE + 6, 4, 4);
   }
 
+  // Real-time Co-op multiplayer peers in the same map (with jade aura & overhead name tag).
+  for (const peer of coopPeers) {
+    if (peer.x < range.x0 - 1 || peer.x > range.x1 + 1 || peer.y < range.y0 - 1 || peer.y > range.y1 + 1) continue;
+    const pSprite =
+      peer.facing === "up" ? PLAYER_UP :
+      peer.facing === "right" ? PLAYER_RIGHT :
+      peer.facing === "left" ? PLAYER_LEFT :
+      PLAYER_DOWN;
+    const px = peer.x * TILE;
+    const py = peer.y * TILE;
+    ctx.fillStyle = "rgba(110, 224, 210, 0.32)";
+    ctx.fillRect(px + 1, py + 11, TILE - 2, 5);
+    drawShadow(ctx, px, py);
+    ctx.drawImage(spriteCanvas(pSprite), px, (peer.y + 1) * TILE - pSprite.h);
+    // Overhead name tag
+    ctx.save();
+    ctx.font = "bold 6px sans-serif";
+    ctx.textAlign = "center";
+    const label = peer.emote ? `${peer.emote} ${peer.name}` : peer.name;
+    const tw = Math.min(54, Math.max(20, label.length * 6 + 6));
+    ctx.fillStyle = "rgba(10, 20, 22, 0.82)";
+    ctx.fillRect(px + 8 - tw / 2, py - 11, tw, 8);
+    ctx.fillStyle = "#9ef5e8";
+    ctx.fillText(label.slice(0, 8), px + 8, py - 5);
+    ctx.restore();
+  }
+
   // During an encounter, its position replaces the saved exploration position.
   const player = encounter ?? state;
   const playerSprite =
@@ -760,16 +917,153 @@ export function drawWorld(
     ctx.drawImage(spriteCanvas(ITEM_SPRITES.fixed_lamp), player.x * TILE, player.y * TILE);
   }
 
+  // Genshin-style golden story waypoint beacon & flowing golden guidance trail!
+  if (storyWaypoint && !encounter) {
+    const wx = storyWaypoint.x;
+    const wy = storyWaypoint.y;
+    const px = player.x * TILE + 8;
+    const py = player.y * TILE + 8;
+    const tx = wx * TILE + 8;
+    const ty = wy * TILE + 8;
+    const distTiles = Math.abs(wx - state.x) + Math.abs(wy - state.y);
+    const vecX = tx - px;
+    const vecY = ty - py;
+    const vecLen = Math.hypot(vecX, vecY);
+
+    // 1. Flowing golden ground guidance stream from player feet toward objective (Genshin V-track feel)
+    if (vecLen > TILE * 1.5) {
+      const ux = vecX / vecLen;
+      const uy = vecY / vecLen;
+      const maxTrailLen = Math.min(vecLen - 10, TILE * 14);
+      const phase = reduced ? 0 : (frame * 0.9) % 18;
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 224, 130, 0.34)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 6]);
+      ctx.lineDashOffset = -phase;
+      ctx.beginPath();
+      ctx.moveTo(px + ux * 10, py + uy * 10);
+      ctx.lineTo(px + ux * maxTrailLen, py + uy * maxTrailLen);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Animated golden light motes gliding along the guidance path
+      for (let step = phase; step < maxTrailLen; step += 18) {
+        const mx = px + ux * step;
+        const my = py + uy * step;
+        const fade = Math.max(0.15, 1 - step / (TILE * 15));
+        ctx.fillStyle = `rgba(255, 240, 180, ${(0.85 * fade).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 2. In-viewport golden light pillar, diamond ◆, and floating distance label
+    if (wx >= range.x0 - 1 && wx <= range.x1 + 1 && wy >= range.y0 - 1 && wy <= range.y1 + 1) {
+      const pulse = reduced ? 0.6 : 0.5 + 0.5 * Math.sin(frame / 10);
+      const bob = reduced ? 0 : Math.round(Math.sin(frame / 12) * 2);
+      const cx = wx * TILE + 8;
+      const cy = wy * TILE + 8;
+      // Soft vertical golden light beam
+      const beam = ctx.createLinearGradient(cx, cy - 34, cx, cy + 4);
+      beam.addColorStop(0, "rgba(255, 232, 160, 0)");
+      beam.addColorStop(0.65, `rgba(255, 218, 128, ${0.18 + 0.14 * pulse})`);
+      beam.addColorStop(1, `rgba(255, 236, 178, ${0.34 + 0.18 * pulse})`);
+      ctx.fillStyle = beam;
+      ctx.fillRect(cx - 6, cy - 34, 12, 38);
+      // Pulsing golden ring on the ground
+      ctx.strokeStyle = `rgba(255, 226, 148, ${0.65 + 0.35 * pulse})`;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(wx * TILE + 1.5, wy * TILE + 1.5, TILE - 3, TILE - 3);
+      // Floating golden diamond ◆
+      const dy = wy * TILE - 12 + bob;
+      ctx.fillStyle = "#ffe28a";
+      ctx.fillRect(cx, dy - 4, 1, 9);
+      ctx.fillRect(cx - 1, dy - 3, 3, 7);
+      ctx.fillRect(cx - 2, dy - 2, 5, 5);
+      ctx.fillRect(cx - 3, dy - 1, 7, 3);
+      ctx.fillRect(cx - 4, dy, 9, 1);
+      ctx.fillStyle = "#fffbe8";
+      ctx.fillRect(cx, dy - 1, 1, 3);
+      ctx.fillRect(cx - 1, dy, 3, 1);
+      // Floating distance pill
+      ctx.save();
+      ctx.font = "bold 7px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(14, 12, 10, 0.78)";
+      ctx.fillRect(cx - 14, dy - 15, 28, 9);
+      ctx.fillStyle = "#ffe89e";
+      ctx.fillText(`${distTiles}m`, cx, dy - 8);
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
 
   // Screen-space atmosphere, motes, ash and vignette.
   drawAtmosphere(ctx, width, height, template.id, timeMood, renewal);
   if (outdoor) {
     drawHaze(ctx, width, height);
-    if (!reduced) drawAsh(ctx, width, height, frame, renewal, crimson);
+    if (!reduced) {
+      if (rain) drawRain(ctx, width, height, frame);
+      else drawAsh(ctx, width, height, frame, renewal, crimson);
+    }
   } else if (!reduced) {
     if (template.id === "hill" || template.id === "plaza") drawAmbientMotes(ctx, width, height, frame, "firefly");
     else if (template.id === "cabin" || template.id === "room") drawAmbientMotes(ctx, width, height, frame, "dust");
+  }
+
+  // Off-screen golden directional compass when the story waypoint lies outside the visible viewport.
+  if (storyWaypoint && !encounter) {
+    const sx = (camera.originX + storyWaypoint.x + 0.5) * TILE + Math.round(camOff.x);
+    const sy = (camera.originY + storyWaypoint.y + 0.5) * TILE + Math.round(camOff.y);
+    const margin = 10;
+    if (sx < margin || sx > width - margin || sy < margin || sy > height - margin) {
+      const cx = Math.max(14, Math.min(width - 14, sx));
+      const cy = Math.max(14, Math.min(height - 14, sy));
+      const angle = Math.atan2(sy - cy, sx - cx);
+      const dist = Math.abs(storyWaypoint.x - state.x) + Math.abs(storyWaypoint.y - state.y);
+      const pulse = reduced ? 0.7 : 0.6 + 0.4 * Math.sin(frame / 10);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      // Dark pill backdrop
+      ctx.fillStyle = "rgba(16, 14, 12, 0.82)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 224, 142, ${0.65 + 0.3 * pulse})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Directional arrow pointing toward waypoint
+      ctx.rotate(angle);
+      ctx.fillStyle = "#ffe596";
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-3, -4);
+      ctx.lineTo(-1, 0);
+      ctx.lineTo(-3, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Tiny distance + target label beside the compass badge
+      ctx.save();
+      ctx.font = "bold 7px sans-serif";
+      ctx.textAlign = "center";
+      const shortLabel = storyWaypoint.label.length > 8 ? `${storyWaypoint.label.slice(0, 8)}…` : storyWaypoint.label;
+      const tag = `${shortLabel} ${dist}m`;
+      const tagW = Math.min(92, Math.max(34, tag.length * 6 + 8));
+      const txPos = Math.max(tagW / 2 + 4, Math.min(width - tagW / 2 - 4, cx));
+      const labelY = cy < height - 26 ? cy + 17 : cy - 12;
+      ctx.fillStyle = "rgba(14, 12, 10, 0.82)";
+      ctx.fillRect(txPos - tagW / 2, labelY - 7, tagW, 10);
+      ctx.fillStyle = "#ffeab2";
+      ctx.fillText(tag, txPos, labelY);
+      ctx.restore();
+    }
   }
 }
 

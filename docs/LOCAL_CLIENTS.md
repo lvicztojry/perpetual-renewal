@@ -2,7 +2,15 @@
 
 当前持续开发 Web、Windows、Android，共用界面与业务功能；macOS、iOS、微信暂停扩展。共享原生客户端在 `native/`，设备独立保存数据并直接连接模型服务，使用者无需安装 Node.js、PostgreSQL 或 Docker。当前事实、验收证据与未覆盖项统一见 [MVP_STATUS.md](MVP_STATUS.md)，本页维护构建、数据与更新规则。
 
-2026-11-23，Windows x64 与 Android ARM64 的 **0.1.3** 测试安装包已在 GitHub Releases 公开预发布，供所有人下载，已不限于本机交付或受邀测试。公开下载直链、文件名及校验值以 [site/site.json](../site/site.json) 为准；`dist/installers/` 保留本机构建与交付说明。介绍站已部署到 Netlify，应用 Web 仍仅 LAN 试用，操作分别见 [SITE.md](SITE.md) 和 [LAN_TRIAL.md](LAN_TRIAL.md)。公开发行不等于所有实体设备能力验收通过。
+公开发行版本见 [当前状态](MVP_STATUS.md)。下载直链、文件名及校验值由 [site/site.json](../site/site.json) 维护，原生候选包位于 `dist/installers/`。介绍站与 Web 应用的使用方法分别见 [SITE.md](SITE.md) 和 [LAN_TRIAL.md](LAN_TRIAL.md)。
+
+## 使用安装版加入兵器牌合作
+
+1. 在和好友共用的 HTTPS Web 服务登录，打开「终焉之地 → 菜单 → 联机大厅」，生成一次性连接码。自建服务可使用 [Web 自托管包](CLOUD_SHARING.md)。
+2. 在 Windows 或 Android 安装版的联机大厅填写该 HTTPS 地址和连接码。连接码五分钟内可用一次，成功连接后本次授权有效一小时。
+3. 房主创建房间，好友用另一个网页账号的授权加入。打开「兵器牌合作」，房主出牌，队友操作玻璃房。房间仍在时，可以用原账号重新连接。
+
+合作首通记入配对时的 Web 账号世界。各设备的离线聊天、人物和世界存档独立保存。
 
 0.1.3 新增余念安「初醒」接引、留灯会叙事和能力演出登记；新账号自动开始，旧账号从侧栏「找余念安」主动参加。教程可暂停、续接、跳过和重放，只有实际操作才推进相应进度。原生进度纳入原账户加密快照，旧快照缺少进度时不自动重放教程；该版本不改变 SQLite 结构版本或账户数据格式。具体实测与边界见 [当前状态](MVP_STATUS.md)。0.1.2 包保留供更新比对，不作为本轮下载入口。
 

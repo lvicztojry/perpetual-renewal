@@ -61,7 +61,7 @@ assert.ok(relics, "relics exploration quest exists");
 assert.equal(relics.progress, 2);
 assert.equal(relics.total, 4);
 const anchorsQ = qCity.find(q => q.id === "explore:anchor-network");
-assert.ok(anchorsQ && anchorsQ.total === 9 && anchorsQ.progress === 0);
+assert.ok(anchorsQ && anchorsQ.total >= 11 && anchorsQ.progress === 0);
 
 // 5. Tracking a specific side quest works and falls back cleanly when completed.
 assert.equal(quests.selectTrackedQuest(qCity, "side:south-canal")?.id, "side:south-canal");

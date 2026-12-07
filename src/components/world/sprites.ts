@@ -1927,11 +1927,15 @@ export const RESIDENT_SPRITES = {
 const ZODIAC_RAT_P = { K: "#121012", M: "#a8a39b", m: "#7a756e", E: "#1c1214", C: "#4a4642", c: "#2e2c29", Y: "#e5c176", P: "#201e1c" };
 const ZODIAC_RABBIT_P = { K: "#121014", M: "#ece6dc", m: "#bfb6a8", E: "#b53c48", C: "#46525c", c: "#2b343b", Y: "#e5c176", P: "#1e2226" };
 const ZODIAC_DI_GOAT_P = { K: "#140c0e", M: "#dcd2c2", m: "#9c907f", H: "#8c6b42", E: "#e64a4a", C: "#7d262b", c: "#4d1519", Y: "#e8be74", P: "#1c1416" };
-const ZODIAC_TIAN_GOAT_P = { K: "#100c12", M: "#f4ead8", m: "#bfa882", H: "#f5cc74", E: "#ff5c5c", C: "#2d2336", c: "#191320", Y: "#ffe49e", g: "#c79a4b", P: "#14101a" };
+const ZODIAC_SNAKE_P = { K: "#0e1412", M: "#7cb89a", m: "#4a7a63", E: "#f5d76e", C: "#243b38", c: "#152422", Y: "#9be8c2", P: "#141c1c" };
+const ZODIAC_PIG_P = { K: "#181014", M: "#e8b4b8", m: "#b87c82", E: "#241418", C: "#6e3b46", c: "#45222a", Y: "#f2ca74", P: "#24181c" };
+const ZODIAC_DI_HORSE_P = { K: "#121016", M: "#c79e72", m: "#8c6540", H: "#36241c", E: "#7ad6ff", C: "#2c3d59", c: "#1a2538", Y: "#ffe08a", P: "#181c26" };
 
 const ALLY_SCOUT_P = { K: "#121010", H: "#4a3c2e", h: "#7d654d", S: "#f5d4b0", s: "#d4a47c", E: "#1a1410", C: "#4e6b58", c: "#2f4537", F: "#d6a45c", P: "#26282a" };
 const ALLY_GUARD_P = { K: "#101014", H: "#2a2b30", h: "#4e525c", S: "#f0cca6", s: "#c7986e", E: "#141418", C: "#6e4236", c: "#452720", F: "#9ba3ab", P: "#202229" };
 const ALLY_DOC_P = { K: "#121418", H: "#2c384a", h: "#526785", S: "#f8dcc0", s: "#d6ae8a", E: "#181d26", C: "#cfd8de", c: "#8f9ca6", F: "#6496b8", P: "#242c36" };
+const ALLY_FERRY_P = { K: "#101418", H: "#384654", h: "#5c7084", S: "#ecc49c", s: "#c29268", E: "#141820", C: "#c79a44", c: "#8f6928", F: "#4a6c82", P: "#1e262e" };
+const ALLY_BOOK_P = { K: "#141018", H: "#3a2942", h: "#644873", S: "#f8dec4", s: "#d6ae8e", E: "#1c1420", C: "#6e4b7d", c: "#472e52", F: "#e8c87a", P: "#241c2a" };
 
 export const ALLY_SPRITES = {
   "ally:ash_scout": sprite(ALLY_SCOUT_P, [
@@ -1987,8 +1991,48 @@ export const ALLY_SPRITES = {
     "....KPP..PPK....",
     "....KPP..PPK....",
     "....KKK..KKK...."
+  ]),
+  "ally:ferryman": sprite(ALLY_FERRY_P, [
+    "...KKKKKKKKKK...",
+    "..KHHHHHHHHHHK..",
+    ".KHHhhhhhhhhHHK.",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "..KCCCCCCCCCCK..",
+    ".KCCCCFFFFCCCCK.",
+    ".KCCCCFFFFCCCcK.",
+    ".KCCCCCCCCCCccK.",
+    "..KCCcccccccccK.",
+    "..KCCCCCCCCCCK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  "ally:bookkeeper": sprite(ALLY_BOOK_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHhhhhhhhhHK..",
+    "..KHHSSSSSSHHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KFFFFFFFFK...",
+    "..KCCCCCCCCCCK..",
+    "..KCCCFFCCCCCcK.",
+    "..KCCCCCCCCccK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
   ])
 } as const;
+
+// Canon Celestial Zodiacs (天级生肖) are PURE HUMANS — no animal heads or masks!
+const TIAN_GOAT_HUMAN_P = { K: "#121014", H: "#1f1d24", h: "#383440", S: "#f5dbc4", s: "#d1ae90", E: "#1c1824", C: "#ece8e0", c: "#bfb8aa", Y: "#e6be68", P: "#26232b" };
+const TIAN_HORSE_HUMAN_P = { K: "#141016", H: "#c8cbd4", h: "#e8ebf2", S: "#ebd5c3", s: "#c4a790", E: "#2b1620", C: "#3a283d", c: "#241826", F: "#6b4b70", P: "#1a141c" };
 
 export const ZODIAC_HOST_SPRITES = {
   "rustyard:ren_rat": sprite(ZODIAC_RAT_P, [
@@ -2045,29 +2089,164 @@ export const ZODIAC_HOST_SPRITES = {
     "...KPPP..PPPK...",
     "...KKKK..KKKK..."
   ]),
-  "rustyard:tian_goat": sprite(ZODIAC_TIAN_GOAT_P, [
-    "KKKK........KKKK",
-    "KHHHK.KYYK.KHHHK",
-    ".KHHKMMMMMMKHHK.",
-    "..KMMMMMMMMMMK..",
-    "..KMMEMMMMEMMK..",
-    "..KmMMMMMMMMmK..",
-    "...KggMMMMggK...",
-    ".KKCCCCCCCCCCKK.",
-    "KYCCCCYYYYCCCCYK",
-    "KgCCCCYggYCCCCgK",
-    ".KCCCCCCCCCCCCK.",
-    ".KCCgCCCCCCgCCK.",
+  // 天羊（纯人形 · 冷峻白衣青年，无羊角无兽首）
+  "rustyard:tian_goat": sprite(TIAN_GOAT_HUMAN_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHHhhhhhhHHK..",
+    "..KHSSSSSSSSHK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KSSssssSSK...",
+    "..KCCYYYYYYCCK..",
+    ".KCCCYCCCCYCCCK.",
+    ".KCCCCCCCCCCccK.",
+    ".KCCCCYCCYCCccK.",
     "..KCCccccccCCK..",
-    "..KPPPCCCCPPPK..",
-    "...KPP....PPK...",
-    "...KKK....KKK..."
+    "..KCCCCCCCCCCK..",
+    "...KPPP..PPPK...",
+    "...KPPP..PPPK...",
+    "...KKKK..KKKK..."
+  ]),
+  // 天马（纯人形 · 银发老妇人，深紫暗纹长袍，无马头无面具）
+  "mistport:tian_horse": sprite(TIAN_HORSE_HUMAN_P, [
+    ".....KKKKKK.....",
+    "....KHHHHHHK....",
+    "...KHHhhhhHHK...",
+    "..KHHSSSSSSHHK..",
+    "..KSSESSSSESsK..",
+    "..KSSsSSSSsSsK..",
+    "...KFFFFFFFFK...",
+    "..KCFCCCCCCFCK..",
+    ".KCCFCCCCCCFCCK.",
+    ".KCCCCCCCCCCccK.",
+    ".KCCCccccccCCCK.",
+    ".KCCCCCCCCCCccK.",
+    "..KCCccccccCCK..",
+    "..KCCCCCCCCCCK..",
+    "...KPPP..PPPK...",
+    "...KKKK..KKKK..."
+  ]),
+  "rainport:ren_snake": sprite(ZODIAC_SNAKE_P, [
+    "....KKKKKKKK....",
+    "...KMMMMMMMMK...",
+    "..KMmMMMMMMmMK..",
+    "..KMMEMMMMEMMK..",
+    "..KMMMMMMMMMMK..",
+    "...KmMMMMMMmK...",
+    "....KYY..YYK....",
+    "...KCCCCCCCCK...",
+    "..KCCCCYYCCCCK..",
+    "..KCCCCYYCCCcK..",
+    "..KCCCCCCCCccK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  "rainport:ren_pig": sprite(ZODIAC_PIG_P, [
+    "..KK........KK..",
+    ".KMMKKKKKKKKMMK.",
+    ".KMMMMMMMMMMMMK.",
+    ".KMMEMMMMMMEMMK.",
+    ".KMMMMmMMmMMMMK.",
+    "..KMMmMMMMmMMK..",
+    "...KmMMMMMMmK...",
+    "..KCCCCCCCCCCK..",
+    ".KCCCCYYYYCCCCK.",
+    ".KCCCCYYYYCCCcK.",
+    ".KCCCCCCCCCCccK.",
+    "..KCCcccccccccK.",
+    "..KCCCCCCCCCCK..",
+    "...KPPP..PPPK...",
+    "...KPPP..PPPK...",
+    "...KKKK..KKKK..."
+  ]),
+  "rainport:di_horse": sprite(ZODIAC_DI_HORSE_P, [
+    "..KK..KKKK..KK..",
+    "..KMKHHHHHHKMK..",
+    "...KMMMMMMMMK...",
+    "..KMMEMMMMEMMK..",
+    "..KMMMMMMMMMMK..",
+    "..KmMMMMMMMMmK..",
+    "...KmmMMMMmmK...",
+    "..KCCCCCCCCCCK..",
+    ".KCCCCYYYYCCCCK.",
+    ".KCCCCYCCYCCCcK.",
+    ".KCCCCCCCCCCccK.",
+    "..KCCcccccccccK.",
+    "..KCCCCCCCCCCK..",
+    "...KPPP..PPPK...",
+    "...KPPP..PPPK...",
+    "...KKKK..KKKK..."
   ])
 } as const;
 
 export const ANCHOR_SPRITES = {
   unlit: ANCHOR_SPRITE,
   lit: ANCHOR_LIT_SPRITE
+} as const;
+
+const FACTION_JIDAO_P = { K: "#140a0c", H: "#2c1618", h: "#592226", S: "#f2cfb0", s: "#c99b78", E: "#ff5c4a", C: "#8f2222", c: "#541112", F: "#f0b458", P: "#1c1214" };
+const FACTION_TTK_P = { K: "#101614", H: "#d9e3dc", h: "#f2f7f4", S: "#f7dcc4", s: "#d4ae90", E: "#24473b", C: "#dce8e0", c: "#9eb8a8", F: "#7fd4b4", P: "#263630" };
+const FACTION_CAT_P = { K: "#121018", H: "#362b4a", h: "#5b487d", S: "#f2d8c2", s: "#c9a68b", E: "#e6c665", C: "#2d263b", c: "#1a1524", F: "#b896e8", P: "#181420" };
+
+export const FACTION_NPC_SPRITES = {
+  jidao: sprite(FACTION_JIDAO_P, [
+    "...KKKKKKKKKK...",
+    "..KHHHHHHHHHHK..",
+    "..KHhhhhhhhhHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "..KCCCCCCCCCCK..",
+    ".KCCCCFFFFCCCCK.",
+    ".KCCFFCCCCFFCCK.",
+    ".KCCCCCCCCCCccK.",
+    "..KCCcccccccccK.",
+    "..KCCCCCCCCCCK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  tiantangkou: sprite(FACTION_TTK_P, [
+    "....KKKKKKKK....",
+    "...KHHHHHHHHK...",
+    "..KHhhhhhhhhHK..",
+    "..KHHSSSSSSHHK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KFFFFFFFFK...",
+    "..KCCCCCCCCCCK..",
+    "..KCCCCFFCCCCK..",
+    "..KCCCCFFCCCcK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ]),
+  cat_guild: sprite(FACTION_CAT_P, [
+    "..KK........KK..",
+    ".KHHKKKKKKKKHHK.",
+    ".KHhhhhhhhhhhHK.",
+    "..KHHSSSSSSHHK..",
+    "..KSSESSSSESsK..",
+    "..KSSSSSSSSSsK..",
+    "...KFFFFFFFFK...",
+    "..KCCCCCCCCCCK..",
+    "..KCCCFFCCCCCcK.",
+    "..KCCCCCCCCccK..",
+    "..KCCCcccccccK..",
+    "...KCCCCCCCCK...",
+    "...KCCCCCCCCK...",
+    "....KPP..PPK....",
+    "....KPP..PPK....",
+    "....KKK..KKK...."
+  ])
 } as const;
 
 export const LANDMARK_SPRITES = {
@@ -2093,6 +2272,7 @@ export const ALL_SPRITES = [
   ...Object.values(ANCHOR_SPRITES),
   ...Object.values(RESIDENT_SPRITES),
   ...Object.values(ALLY_SPRITES),
+  ...Object.values(FACTION_NPC_SPRITES),
   ...Object.values(ZODIAC_HOST_SPRITES),
   FLOOR_SPRITE_B,
   DOOR_SPRITE,

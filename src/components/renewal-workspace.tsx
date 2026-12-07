@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowLeft,
   BarChart3,
   Bell,
@@ -16,6 +17,7 @@ import {
   Moon,
   Plus,
   RotateCcw,
+  Search,
   Send,
   Settings,
   Star,
@@ -25,7 +27,7 @@ import {
   X,
   Volume2
 } from "lucide-react";
-import { ChangeEvent, FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { ChangeEvent, FormEvent, Fragment, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import {
   applyRelationshipKindDefaults,
   createRelationshipObjectDraft,
@@ -75,6 +77,30 @@ import {
   speakNativeText,
   type NativeSpeechHandle
 } from "@/lib/voice/native-speech";
+
+const memoryStatusLabels: Record<MemoryRecord["status"], string> = {
+  pending: "待确认",
+  active: "已记住",
+  archived: "已归档",
+  deleted: "已遗忘"
+};
+
+function conversationStartersFor(kind: CompanionProfile["relationshipKind"]): string[] {
+  switch (kind) {
+    case "MEMORIAL":
+      return ["好久不见，突然很想和你说说话。", "今天路过一个地方，忽然想起你了。", "最近发生了一些事，想慢慢讲给你听。"];
+    case "LOVER":
+      return ["今天有点累，想听听你的声音。", "刚才突然很想你，你在做什么？", "今天有件小事，想第一个告诉你。"];
+    case "FAMILY":
+      return ["最近过得还好吗？我刚忙完手头的事。", "今天突然想起以前家里的事了。", "有点想念你，过来坐一会儿。"];
+    case "MENTOR":
+      return ["最近遇到一点拿不准的事，想听听你的看法。", "回头看这段时间，好像明白了一些事。", "有空吗？想和你聊聊最近的想法。"];
+    case "FRIEND":
+      return ["在干嘛呢？突然想找你随便聊聊。", "今天遇到一件挺有意思的事，说给你听。", "有点无聊，过来串个门。"];
+    default:
+      return ["你好呀，很高兴终于能在这里见到你。", "今天过得怎么样？", "刚才突然想起你，过来打声招呼。"];
+  }
+}
 
 type InspectorMode =
   | "profile"
@@ -294,6 +320,9 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     draftRef.current = next;
     setDraftState(next);
   }
+  const [companionQuery, setCompanionQuery] = useState("");
+  const [memoryFilter, setMemoryFilter] = useState<"all" | "pending" | "active" | "archived">("all");
+  const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [form, setForm] = useState<RelationshipObjectFormState | null>(null);
   const [createForm, setCreateForm] = useState<RelationshipObjectFormState>(
     createRelationshipObjectDraft()
@@ -2106,9 +2135,48 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
     );
   }
 
-  const activeMemories = activeCompanion?.memories ?? [];
+  const activeMemories = useMemo(() => activeCompanion?.memories ?? [], [activeCompanion]);
   const activeCount = activeMemories.filter((memory) => memory.status === "active").length;
   const pendingCount = activeMemories.filter((memory) => memory.status === "pending").length;
+  const archivedCount = activeMemories.filter((memory) => memory.status === "archived").length;
+  const filteredMemories = useMemo(() => {
+    if (memoryFilter === "all") return activeMemories;
+    return activeMemories.filter((memory) => memory.status === memoryFilter);
+  }, [activeMemories, memoryFilter]);
+  const filteredCompanions = useMemo(() => {
+    const q = companionQuery.trim().toLowerCase();
+    if (!q) return companions;
+    return companions.filter((c) => {
+      const kind = (c.customKind || relationshipKindLabels[c.relationshipKind] || "").toLowerCase();
+      return c.name.toLowerCase().includes(q) || kind.includes(q);
+    });
+  }, [companions, companionQuery]);
+
+  useEffect(() => {
+    const el = composerInputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [draft]);
+
+  function scrollToLatest() {
+    const node = streamRef.current;
+    if (!node) return;
+    followLatest.current = true;
+    setAtLatest(true);
+    node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+  }
+
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.currentTarget.form?.requestSubmit();
+  }
+
+  function applyStarterPrompt(prompt: string) {
+    setDraft(prompt);
+    composerInputRef.current?.focus();
+  }
 
   if (inbox.state === "account-changed" || inbox.state === "signed-out") return <SyncAccessNotice reason={inbox.state} />;
 
@@ -2134,8 +2202,25 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
             <p className="section-label">想见的人</p>
             <span>{String(companions.length).padStart(2, "0")}</span>
           </div>
+          {companions.length >= 4 ? (
+            <div className={styles.contactSearch}>
+              <Search size={14} aria-hidden="true" />
+              <input
+                aria-label="筛选想见的人"
+                onChange={(event) => setCompanionQuery(event.target.value)}
+                placeholder="寻找想见的人…"
+                type="search"
+                value={companionQuery}
+              />
+              {companionQuery ? (
+                <button aria-label="清空筛选" className={styles.searchClear} onClick={() => setCompanionQuery("")} type="button">
+                  <X size={13} />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="relationship-list" data-guide="people-list">
-            {companions.map((companion) => (
+            {filteredCompanions.map((companion) => (
               <button
                 className={`relationship-button ${companion.id === activeId ? "active" : ""}`}
                 key={companion.id}
@@ -2145,8 +2230,12 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                 type="button"
               >
                 <div className="avatar">{companion.name.slice(0, 1)}</div>
-                <div>
-                  <div className="relationship-name">{companion.name}<UnreadBadge count={inbox.count("private", companion.conversationId)} /></div>
+                <div className={styles.contactMeta}>
+                  <div className="relationship-name">
+                    <span className={styles.contactNameText}>{companion.name}</span>
+                    {companion.proactiveMessagesEnabled ? <span className={styles.proactiveDot} title="已开启主动回响" aria-hidden="true" /> : null}
+                    <UnreadBadge count={inbox.count("private", companion.conversationId)} />
+                  </div>
                   <div className="relationship-kind">
                     {companion.id === activeCompanion?.id
                       ? messages.at(-1)?.content ?? "还没有消息，先打声招呼吧"
@@ -2155,43 +2244,61 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                 </div>
               </button>
             ))}
+            {companions.length > 0 && !filteredCompanions.length ? (
+              <div className={styles.noContacts}>没有找到“{companionQuery}”<span>换个名字或关系词试试。</span></div>
+            ) : null}
             {!companions.length && !isBooting ? <div className={styles.noContacts}>还没有关系<span>有一个名字，值得被想起。</span></div> : null}
           </div>
         </section>
 
         <div className="quick-actions">
-          <JourneyEntry />
-          <StarterPackEntry guideAnchor="lanterns-entry" />
-          <Link className="text-button" data-guide="scenes-entry" href="/scenes" title="创造场景，与想见的人相处"><Plus size={17} />想去哪里 · 场景</Link>
-          <Link className="text-button" data-guide="world-entry" href="/world" title="走进终焉之地，造物、挪移与修好旧物"><MapIcon size={17} />终焉之地</Link>
-          <button aria-label="创建关系对象" className="text-button primary-action" data-guide="create-person" onClick={startCreateCompanion} type="button">
-            <Plus size={17} />
-            想见谁
-          </button>
-          <Link className="text-button" data-guide="open-chat-import" href="/create-from-chat" title="从聊天记录创建人物">
-            <Upload size={17} />
-            从聊天记录创建
-          </Link>
-          <Link className="text-button" data-guide="open-groups" href="/groups" title="进入群聊">
-            <MessageCircle size={17} />
-            围坐 · 群聊
-            <UnreadBadge count={inbox.total("group")} />
-          </Link>
-          <Link className="text-button" href="/settings" title="用户设置">
-            <Settings size={17} />
-            设置
-          </Link>
-          {signedIn ? (
-            <Link className="text-button" href="/account" title="我的账号">
-              <UserRound size={17} />
-              我的账号
+          <div className={styles.createRow}>
+            <button aria-label="创建关系对象" className="text-button primary-action" data-guide="create-person" onClick={startCreateCompanion} type="button">
+              <Plus size={16} />
+              想见谁
+            </button>
+            <Link className={`text-button ${styles.importCreateBtn}`} data-guide="open-chat-import" href="/create-from-chat" title="从聊天记录创建人物">
+              <Upload size={15} />
+              记录创建
             </Link>
-          ) : (
-            <Link className="text-button" href="/login" title="登录账号">
-              <LogIn size={17} />
-              登录
+          </div>
+          <div className={styles.navGroup}>
+            <span className={styles.navGroupLabel}>相处空间</span>
+            <StarterPackEntry guideAnchor="lanterns-entry" />
+            <Link className="text-button" data-guide="open-groups" href="/groups" title="进入群聊">
+              <MessageCircle size={16} />
+              围坐 · 群聊
+              <UnreadBadge count={inbox.total("group")} />
             </Link>
-          )}
+            <Link className="text-button" data-guide="scenes-entry" href="/scenes" title="创造场景，与想见的人相处">
+              <Plus size={16} />
+              想去哪里 · 场景
+            </Link>
+            <Link className="text-button" data-guide="world-entry" href="/world" title="走进终焉之地，造物、挪移与修好旧物">
+              <MapIcon size={16} />
+              终焉之地
+            </Link>
+          </div>
+          <div className={styles.utilityRow}>
+            <JourneyEntry />
+            <div className={styles.utilityLinks}>
+              <Link className="text-button" href="/settings" title="用户设置">
+                <Settings size={15} />
+                设置
+              </Link>
+              {signedIn ? (
+                <Link className="text-button" href="/account" title="我的账号">
+                  <UserRound size={15} />
+                  我的账号
+                </Link>
+              ) : (
+                <Link className="text-button" href="/login" title="登录账号">
+                  <LogIn size={15} />
+                  登录
+                </Link>
+              )}
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -2208,7 +2315,11 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                   <h2>{activeCompanion.name}</h2>
                   {isSending ? <span className={styles.typingStatus} role="status" aria-live="polite">对方正在输入…</span> : null}
                 </div>
-                <p className="muted">{activeCompanion.customKind || relationshipKindLabels[activeCompanion.relationshipKind]}<span className={styles.headingSeparator}> / </span>此刻的回响</p>
+                <p className="muted">
+                  {activeCompanion.customKind || relationshipKindLabels[activeCompanion.relationshipKind]}
+                  <span className={styles.headingSeparator}> / </span>
+                  {pendingCount > 0 ? `${pendingCount} 条新记忆待确认` : activeCount > 0 ? `已记住 ${activeCount} 件事` : "此刻的回响"}
+                </p>
               </div>
             </div>
           ) : (
@@ -2218,79 +2329,81 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
             </div>
           )}
           <div className={`topbar-actions ${styles.conversationActions}`} aria-label="当前人物的聊天工具" data-guide="chat-tools">
-            {activeCompanion ? <Link aria-label="入梦" data-guide="open-dream" title="进入人物梦境，完善语气与性格" className={`icon-button ${styles.dreamEntry}`} href={`/dream/${encodeURIComponent(activeCompanion.id)}`}><Moon size={18} /><span className={styles.actionLabel}>入梦</span></Link> : null}
-            <button aria-label="关系资料" data-guide="open-profile" className="icon-button" disabled={!activeCompanion} onClick={() => openInspector("profile")} title="关系资料" type="button">
-              <UserRound size={20} />
+            {activeCompanion ? <Link aria-label="入梦" data-guide="open-dream" title="进入人物梦境，完善语气与性格" className={`icon-button ${styles.dreamEntry}`} href={`/dream/${encodeURIComponent(activeCompanion.id)}`}><Moon size={17} /><span className={styles.actionLabel}>入梦</span></Link> : null}
+            <button
+              aria-label="记忆"
+              data-guide="open-memory"
+              className={`icon-button ${styles.primaryTool} ${pendingCount > 0 ? styles.hasBadge : ""}`}
+              disabled={!activeCompanion}
+              onClick={() => openInspector("memories")}
+              title={pendingCount > 0 ? `记忆（${pendingCount} 条待确认）` : "记忆"}
+              type="button"
+            >
+              <BookHeart size={17} />
+              <span className={styles.actionLabel}>记忆</span>
+              {pendingCount > 0 ? <span className={styles.toolBadge} aria-hidden="true">{pendingCount}</span> : null}
+            </button>
+            <button aria-label="关系资料" data-guide="open-profile" className={`icon-button ${styles.primaryTool}`} disabled={!activeCompanion} onClick={() => openInspector("profile")} title="关系资料" type="button">
+              <UserRound size={18} />
               <span className={styles.actionLabel}>人物资料</span>
             </button>
+            <span className={styles.actionDivider} aria-hidden="true" />
             <button
               aria-label="编辑关系设定"
               data-guide="open-edit"
-              className="icon-button"
+              className={`icon-button ${styles.quietTool}`}
               disabled={!activeCompanion}
               onClick={startEditCompanion}
-              title="打开编辑面板"
+              title="编辑人物设定"
               type="button"
             >
-              <Edit3 size={18} />
+              <Edit3 size={17} />
               <span className={styles.actionLabel}>人物设置</span>
             </button>
             <button
               aria-label="重新生成最近一条回复"
               data-guide="chat-regenerate"
-              className="icon-button"
+              className={`icon-button ${styles.quietTool}`}
               disabled={!latestAssistantMessage || !!busyMessageId}
               onClick={() => regenerateMessage(latestAssistantMessage?.id)}
               title="重新生成最近一条回复"
               type="button"
             >
-              <RotateCcw size={18} />
+              <RotateCcw size={17} />
               <span className={styles.actionLabel}>重新生成</span>
-            </button>
-            <button
-              aria-label="记忆"
-              data-guide="open-memory"
-              className="icon-button"
-              disabled={!activeCompanion}
-              onClick={() => openInspector("memories")}
-              title="记忆"
-              type="button"
-            >
-              <BookHeart size={18} />
-              <span className={styles.actionLabel}>记忆</span>
             </button>
             <button
               aria-label="导入素材"
               data-guide="open-import"
-              className="icon-button"
+              className={`icon-button ${styles.quietTool}`}
               disabled={!activeCompanion || isImporting}
               onClick={() => openInspector("import")}
               title="导入素材"
               type="button"
             >
-              <Upload size={18} />
+              <Upload size={17} />
               <span className={styles.actionLabel}>导入素材</span>
             </button>
             <button
               aria-label="主动回响"
-              className="icon-button"
+              className={`icon-button ${styles.quietTool}`}
               disabled={!activeCompanion || isLoadingDrafts}
               onClick={() => { setProactiveDraftFilter("all"); setProactiveRefresh((value) => value + 1); openInspector("proactive"); }}
               title="主动回响"
               type="button"
             >
-              <Bell size={18} />
+              <Bell size={17} />
               <span className={styles.actionLabel}>主动回响</span>
             </button>
             <button
               aria-label="模型调用看板"
-              className="icon-button"
+              className={`icon-button ${styles.quietTool}`}
               disabled={isLoadingUsage}
               onClick={loadUsageDashboard}
               title="模型调用看板"
               type="button"
             >
-              <BarChart3 size={18} />
+              <BarChart3 size={17} />
               <span className={styles.actionLabel}>调用看板</span>
             </button>
           </div>
@@ -2365,32 +2478,67 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
             </article>
             </Fragment>
           ))}
+          {isSending && activeCompanion ? (
+            <article className={`message assistant ${styles.typingBubble}`} aria-live="polite">
+              <div className={`avatar ${styles.messageAvatar}`} aria-hidden="true">{activeCompanion.name.slice(0, 1)}</div>
+              <div className={`message-bubble ${styles.typingContent}`}>
+                <span className={styles.typingDots} aria-hidden="true"><i /><i /><i /></span>
+                <span>{activeCompanion.name}正在倾听与落笔…</span>
+              </div>
+            </article>
+          ) : null}
           {!messages.length && !isBooting ? (
             <div className={styles.conversationOpening}>
               <RenewalEmblem width={72} height={72} />
               <p className={styles.openingEyebrow}>念念不忘，必有回响</p>
               <h3>{activeCompanion ? `想说的话，${activeCompanion.name}在听。` : "钟声落下，故事继续。"}</h3>
               <p>{activeCompanion ? "这段关系还没有消息，先说第一句话吧" : "从一个想念的名字，开始这次相遇。"}</p>
-              {!activeCompanion ? <button className="text-button" type="button" aria-label="创建关系对象" onClick={startCreateCompanion}><Plus size={16} />想见谁</button> : null}
+              {activeCompanion ? (
+                <div className={styles.starterChips} aria-label="开场话语建议">
+                  {conversationStartersFor(activeCompanion.relationshipKind).map((prompt) => (
+                    <button key={prompt} className={styles.starterChip} onClick={() => applyStarterPrompt(prompt)} type="button">
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <button className="text-button" type="button" aria-label="创建关系对象" onClick={startCreateCompanion}><Plus size={16} />想见谁</button>
+              )}
               <span className={styles.openingRule} aria-hidden="true">◆</span>
             </div>
           ) : null}
         </div>
 
+        {!atLatest && messages.length > 0 ? (
+          <button className={styles.scrollLatestBtn} onClick={scrollToLatest} type="button">
+            <ArrowDown size={14} />
+            回到最新
+          </button>
+        ) : null}
+
         <form className="composer" data-guide="chat-composer-form" onSubmit={sendMessage}>
           <div className="composer-inner">
-            <div className={styles.writingCaption}><span>{activeCompanion ? `说给${activeCompanion.name}听` : "留一句想说的话"}</span><span>Enter 发送</span></div>
-            <div className={styles.voiceTools}>
-              <button type="button" className="text-button" disabled={!latestAssistantMessage || (isSynthesizing && !isDeviceReading)} onClick={isSynthesizing ? stopReading : synthesizeLatestReply}>{isSynthesizing ? "停止朗读" : "朗读最近回复"}</button>
-              <button type="button" className="text-button" disabled={!activeCompanion || isRecording || isTranscribing || isSending} onClick={() => void startVoiceRecording(true)} title="录音结束后发送给已配置的语音供应商，需支持语音转写模型">供应商转写（上传录音）</button>
+            <div className={styles.composerMetaBar}>
+              <div className={styles.writingCaption}>
+                <span>{activeCompanion ? `说给${activeCompanion.name}听` : "留一句想说的话"}</span>
+                <span>Enter 发送 · Shift+Enter 换行</span>
+              </div>
+              <div className={styles.voiceStrip}>
+                <div className={styles.voiceTools}>
+                  <button type="button" className="text-button" disabled={!latestAssistantMessage || (isSynthesizing && !isDeviceReading)} onClick={isSynthesizing ? stopReading : synthesizeLatestReply}>{isSynthesizing ? "停止朗读" : "朗读最近回复"}</button>
+                  <button type="button" className="text-button" disabled={!activeCompanion || isRecording || isTranscribing || isSending} onClick={() => void startVoiceRecording(true)} title="录音结束后发送给已配置的语音供应商，需支持语音转写模型">供应商转写（上传录音）</button>
+                </div>
+                <details className={styles.voiceOptions}>
+                  <summary>语音输入设置</summary>
+                  <div className={styles.voiceOptionsBody}>
+                    <label>话筒使用<select aria-label="话筒识别方式" value={voiceInputMode} disabled={isRecording || isTranscribing} onChange={event => setVoiceInputMode(event.target.value as "system" | "provider")}><option value="system">系统识别</option><option value="provider">供应商转写（上传录音）</option></select></label>
+                    <label>转写模型<input aria-label="语音转写模型" value={transcriptionModel} disabled={isRecording || isTranscribing} onChange={event => setTranscriptionModel(event.target.value)} placeholder="例如 whisper-1" /></label>
+                    <p className="muted">系统识别依赖手机的识别服务。供应商转写共用你的 API 配置，需要单独支持音频转写的模型；聊天模型通常不能转写。whisper-1 仅为示例，请填写供应商实际支持的模型。</p>
+                  </div>
+                </details>
+              </div>
             </div>
             {error && !isInspectorOpen ? <div className="error-text" role="alert">{error}</div> : null}
-            <details className={styles.voiceOptions}>
-              <summary>语音输入设置</summary>
-              <label>话筒使用<select aria-label="话筒识别方式" value={voiceInputMode} disabled={isRecording || isTranscribing} onChange={event => setVoiceInputMode(event.target.value as "system" | "provider")}><option value="system">系统识别</option><option value="provider">供应商转写（上传录音）</option></select></label>
-              <label>转写模型<input aria-label="语音转写模型" value={transcriptionModel} disabled={isRecording || isTranscribing} onChange={event => setTranscriptionModel(event.target.value)} placeholder="例如 whisper-1" /></label>
-              <p className="muted">系统识别依赖手机的识别服务。供应商转写共用你的 API 配置，需要单独支持音频转写的模型；聊天模型通常不能转写。whisper-1 仅为示例，请填写供应商实际支持的模型。</p>
-            </details>
             {recordingPreviewUrl ? <div className="voice-preview"><span>录音预听（仅本机预览）</span><audio aria-label="录音预听" controls src={recordingPreviewUrl} /><button type="button" className="text-button" onClick={() => setRecordingPreview(null)}>清除预听</button></div> : null}
             {isRecording || isTranscribing || isSynthesizing ? <div role="status" className="muted">{isRecording ? "正在录音，点击麦克风结束" : isTranscribing ? "正在将语音转为文字…" : isDeviceReading ? "设备朗读中，可点击停止朗读结束" : "正在准备语音回复…"}</div> : null}
             {!isRecording && !isTranscribing && !isSynthesizing && voiceStatus ? <div role="status" className="muted">{voiceStatus}</div> : null}
@@ -2431,12 +2579,15 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
               >
                 <Mic size={18} />
               </button>
-              <input
-                className="chat-input"
+              <textarea
+                ref={composerInputRef}
+                rows={1}
+                className={`chat-input ${styles.chatTextarea}`}
                 data-guide="chat-input"
                 aria-label="把想说的话放在这里"
                 disabled={!activeCompanion || isAbilityPlaying}
                 onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={handleComposerKeyDown}
                 placeholder="把想说的话放在这里"
                 value={draft}
               />
@@ -2528,13 +2679,35 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                   <h2>候选与长期记忆</h2>
                   <span className="pill">{activeMemories.length} 条</span>
                 </div>
+                <div className={styles.memoryFilterTabs} role="tablist" aria-label="按状态筛选记忆">
+                  {([
+                    ["all", `全部 (${activeMemories.length})`],
+                    ["pending", `待确认 (${pendingCount})`],
+                    ["active", `已记住 (${activeCount})`],
+                    ["archived", `已归档 (${archivedCount})`]
+                  ] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      role="tab"
+                      aria-selected={memoryFilter === key}
+                      className={`${styles.memoryFilterTab} ${memoryFilter === key ? styles.memoryFilterTabActive : ""}`}
+                      onClick={() => setMemoryFilter(key)}
+                      type="button"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <div className="memory-list" data-guide="memory-list">
-                  {activeMemories.length ? (
-                    activeMemories.map((memory) => (
-                      <article className="memory-item" key={memory.id}>
+                  {filteredMemories.length ? (
+                    filteredMemories.map((memory) => (
+                      <article className={`memory-item ${memory.status === "pending" ? styles.memoryPending : ""}`} key={memory.id}>
                         <div className="memory-meta">
                           <BookHeart size={14} />
-                          {memoryTypeLabels[memory.type]} · {memory.status}
+                          <span>{memoryTypeLabels[memory.type]}</span>
+                          <span className={`${styles.memoryStatusBadge} ${styles[`memoryStatus_${memory.status}`] ?? ""}`}>
+                            {memoryStatusLabels[memory.status] ?? memory.status}
+                          </span>
                         </div>
                         {editingMemoryId === memory.id ? (
                           <div className="memory-edit-form">
@@ -2915,16 +3088,14 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                   {isLoadingDrafts ? <div className="empty">正在生成主动回响</div> : null}
                   {!isLoadingDrafts && visibleProactiveDrafts.length ? (
                     visibleProactiveDrafts.map((draft) => (
-                      <article className="memory-item" key={draft.id}>
+                      <article className={`memory-item ${styles.proactiveLetter}`} key={draft.id}>
                         <div className="memory-meta">
                           <Bell size={14} />
-                          {formatDraftKind(draft.kind)} · {formatDraftStatus(
-                            draft.status,
-                            proactivePersistence
-                          )}
+                          <span>{formatDraftKind(draft.kind)}</span>
+                          <span className={styles.letterStatus}>{formatDraftStatus(draft.status, proactivePersistence)}</span>
                         </div>
-                        <div>{draft.content}</div>
-                        <div className="memory-meta">{draft.reason}</div>
+                        <div className={styles.letterBody}>{draft.content}</div>
+                        <div className={styles.letterReason}>{draft.reason}</div>
                         {draft.generator ? <details className="memory-meta">
                           <summary>查看这条回响的生成信息</summary>
                           <div>{draft.generator === "model" ? "模型生成" : draft.generator === "template" ? "演示模板" : "边界提示"}
@@ -3153,7 +3324,7 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                   title="打开关系设定"
                   type="button"
                 >
-                  <Check size={18} />
+                  <Edit3 size={17} />
                 </button>
               </div>
             </header>
@@ -3202,19 +3373,29 @@ export function RenewalWorkspace({ signedIn = false, userId }: { signedIn?: bool
                     <dd>{activeCompanion.boundaries ?? "保持尊重、克制，不制造依赖压力。"}</dd>
                   </div>
                 </dl>
-                <button className="text-button" onClick={startEditCompanion} type="button">
-                  <Edit3 size={17} />
-                  编辑设定
-                </button>
-                <button
-                  className="text-button danger"
-                  disabled={isSaving}
-                  onClick={deleteActiveCompanion}
-                  type="button"
-                >
-                  <Trash2 size={17} />
-                  删除关系
-                </button>
+                <div className={styles.profileQuickActions}>
+                  <Link className="text-button" href={`/dream/${encodeURIComponent(activeCompanion.id)}`}>
+                    <Moon size={16} />
+                    入梦微调语气
+                  </Link>
+                  <button className="text-button" onClick={() => setInspectorMode("memories")} type="button">
+                    <BookHeart size={16} />
+                    记忆 ({activeCount}{pendingCount > 0 ? ` + ${pendingCount} 待确认` : ""})
+                  </button>
+                  <button className="text-button" onClick={startEditCompanion} type="button">
+                    <Edit3 size={16} />
+                    编辑设定
+                  </button>
+                  <button
+                    className="text-button danger"
+                    disabled={isSaving}
+                    onClick={deleteActiveCompanion}
+                    type="button"
+                  >
+                    <Trash2 size={16} />
+                    删除关系
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="empty">选择一个关系后编辑设定</div>

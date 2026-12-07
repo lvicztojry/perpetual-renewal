@@ -624,7 +624,7 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  max-width: min(560px, calc(100vw - 32px));
+  max-width: min(460px, calc(100vw - 410px));
   pointer-events: none;
 }
 
@@ -772,9 +772,9 @@
 }
 
 .skillBar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 48px);
+  gap: 6px;
 }
 
 .skillBtn {
@@ -783,12 +783,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  width: 60px;
-  height: 60px;
-  padding: 4px !important;
+  gap: 1px;
+  width: 48px;
+  height: 48px;
+  padding: 2px !important;
   border-radius: 50% !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
 .hotkey {
@@ -985,6 +985,154 @@
   color: #ffe8b0 !important;
 }
 
+.skillBtn[data-recommended="true"] {
+  border-color: #ffe394 !important;
+  box-shadow: 0 0 0 2px rgba(255, 224, 130, 0.35), 0 0 16px rgba(255, 210, 108, 0.55);
+  animation: storyPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes storyPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 224, 130, 0.3), 0 0 12px rgba(255, 210, 108, 0.45); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 224, 130, 0.55), 0 0 20px rgba(255, 210, 108, 0.78); }
+}
+
+.storyChapterChip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 226, 160, 0.16);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: #f3d799;
+}
+
+/* ==================== GENSHIN-STYLE STORY OVERLAY ==================== */
+.chapterBanner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 226, 152, 0.45);
+  background: linear-gradient(90deg, rgba(16, 14, 12, 0.78), rgba(28, 22, 16, 0.92), rgba(16, 14, 12, 0.78));
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  animation: chapterFadeIn 2.6s ease both;
+}
+
+.chapterBanner span {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #e9c983;
+}
+
+.chapterBanner strong {
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: #fff3d2;
+}
+
+@keyframes chapterFadeIn {
+  0% { opacity: 0; transform: translate(-50%, -8px); }
+  14% { opacity: 1; transform: translate(-50%, 0); }
+  84% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -6px); }
+}
+
+.storyBar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 46;
+  width: min(720px, calc(100vw - 32px));
+  padding: 16px 20px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 226, 152, 0.44);
+  background: linear-gradient(180deg, rgba(18, 16, 14, 0.93), rgba(12, 11, 10, 0.96));
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.storyBarHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.storySpeaker {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1a1610;
+  background: linear-gradient(180deg, #f3d793, #cfa85f);
+}
+
+.storyActTag {
+  font-size: 11px;
+  color: #c8beaa;
+  margin-right: auto;
+}
+
+.storyLine {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: #f6efe0;
+  cursor: pointer;
+}
+
+.storyChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.storyChoiceBtn {
+  padding: 7px 14px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  border: 1px solid rgba(255, 226, 152, 0.48) !important;
+  background: rgba(54, 44, 28, 0.85) !important;
+  color: #ffefc4 !important;
+}
+
+.storyChoiceBtn:hover {
+  background: rgba(88, 70, 38, 0.95) !important;
+}
+
+.storyFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #a99f8d;
+}
+
+.storyNextBtn {
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  border-color: rgba(255, 226, 152, 0.5) !important;
+  color: #ffeab4 !important;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -1043,14 +1191,105 @@
 
   .skillBar {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 4px;
-    width: min(100%, 388px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    width: min(100%, 260px);
     pointer-events: auto;
   }
 
-  .skillBtn { width: 100%; height: 48px; }
+  .skillBtn { width: 100%; height: 46px; }
   .hotkey { display: none; }
+}
+
+/* ==================== GENSHIN-STYLE PAIMON MENU ==================== */
+.paimonTrigger {
+  border-color: rgba(255, 226, 152, 0.55) !important;
+  background: linear-gradient(180deg, rgba(64, 52, 28, 0.9), rgba(34, 28, 16, 0.94)) !important;
+  color: #fff0c2 !important;
+}
+
+.paimonBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  background: rgba(8, 10, 10, 0.58);
+  backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px;
+}
+
+.paimonPanel {
+  width: min(390px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 226, 152, 0.42);
+  background: linear-gradient(180deg, rgba(20, 22, 20, 0.96), rgba(13, 15, 14, 0.98));
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.paimonHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 226, 152, 0.18);
+}
+
+.paimonHead h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #fff0c6;
+}
+
+.paimonHead small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #bfb5a2;
+}
+
+.paimonGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.paimonTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 13px 6px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 224, 150, 0.2) !important;
+  background: rgba(30, 32, 29, 0.85) !important;
+  color: #f3ead6 !important;
+  text-align: center;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.paimonTile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 226, 152, 0.65) !important;
+  background: rgba(58, 48, 28, 0.9) !important;
+}
+
+.paimonTile strong { font-size: 12.5px; font-weight: 600; }
+.paimonTile small { font-size: 10px; color: #b5ab98; line-height: 1.25; }
+
+.paimonFoot {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 11px;
+  color: #9e9584;
 }
 
 @media (prefers-reduced-motion: reduce) {

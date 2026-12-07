@@ -7,7 +7,7 @@
 | 交付物 | 构建与说明 | 事实来源 |
 | --- | --- | --- |
 | 静态介绍站 | npm run site:build；部署 site/dist | netlify.toml、site/site.json；操作见 [SITE.md](SITE.md) |
-| Web 聊天应用 | npm run build；数据库/邮件/调度另行部署 | [DEPLOYMENT.md](DEPLOYMENT.md)；介绍站上线不能替代应用验收 |
+| Web 聊天应用 | npm run build；版本化自托管包用 npm run cloud:package -- --version 版本号 | [DEPLOYMENT.md](DEPLOYMENT.md) · [自托管启动](CLOUD_SHARING.md) |
 | Windows / Android | 原生构建、同身份更新、签名与发布 | [LOCAL_CLIENTS.md](LOCAL_CLIENTS.md)；版本与下载元数据取配置 |
 
 Current branch tip：交接时运行 git status --short --branch 和 git log -1 --oneline，不在文档固定 ahead/behind。Initial baseline commit 及历史里程碑只用于追溯，见上面的历史归档，不代表当前 Release。

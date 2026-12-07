@@ -315,7 +315,7 @@ for (const template of Object.values(atlas.AREAS)) {
 }
 
 // 15. Catalogue exposes the five world abilities alongside the original two.
-assert.deepEqual(Object.keys(types.WORLD_ABILITIES), ["origin", "shift", "craft", "leap", "verdant", "keen_ear", "snatch"]);
+assert.deepEqual(Object.keys(types.WORLD_ABILITIES), ["origin", "shift", "craft", "leap", "verdant", "keen_ear", "snatch", "blaze", "gale"]);
 assert.equal(types.isWorldAbility("craft"), true);
 assert.equal(types.isWorldAbility("leap"), true);
 assert.equal(types.isWorldAbility("toString"), false);

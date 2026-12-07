@@ -11,90 +11,84 @@
 - Caddy HTTPS 入口；域名解析与网络条件满足时自动申请及续期证书，见 [Caddy 官方说明](https://caddyserver.com/docs/automatic-https)。
 - 独立后台调度进程：私聊主动消息和群聊各自按分钟检查，慢群聊不会阻塞私聊检查。保留应用内开关、节奏和去重约束；不保证整点送达。
 - 邮箱邀请名单：只允许列出的邮箱注册、登录和使用会话；移除邮箱并重建应用容器后，旧会话也失效。
-- 服务端默认模型配置及每个用户自己的加密 Key 设置。
+- 每位用户通过设置页填写自己的模型 Key（BYOK），由账号 vault 加密保存。也可配置服务端共享模型。
 
-## 生成和传输部署包
+## 解包并启动
 
-以下生成命令在完整开发仓库根目录运行；已拿到压缩包时，直接阅读“在目标服务器初始化”：
+把归档解压到目标主机上的独立目录，并在该目录运行以下命令。主机需要 Node.js 22+、Docker Engine 和 **Docker Compose 2.30.0 或更新版本**。对外分享前须将域名指向主机并开放 80/443。Compose 使用 `env_file.format: raw` 读取运行配置。 [Docker Compose 服务配置](https://docs.docker.com/reference/compose-file/services/#env_file)
 
-```bash
-npm run qa:cloud
-npm run cloud:package
-```
-
-产物为 `dist/renewal-cloud.tar.gz`。包内 `MANIFEST.json` 列出源文件和 SHA-256；不包含 `.env.local`、本机数据库、用户 vault、日志、截图、`node_modules` 或小程序测试配置。该文件是源码包，首次构建仍需下载 Node、npm、PostgreSQL 和 Caddy 镜像/依赖。
-
-本地已有 npm 依赖时，可运行 `npm run cloud:verify`：检查压缩包文件哈希与私密文件边界，在临时目录使用同一 Webpack 生产编译器构建，并验证生产匿名访问限制。该命令不读取本机 `.env.local`，也不验证 Docker 镜像。
-
-选好云服务器后，将包上传并解压到独立目录。服务器须支持 Docker Engine 与 **Docker Compose 2.30.0 或更新版本**，公网开放 80/443，域名指向服务器。Compose 的 `env_file.format: raw` 保留密码中的 `$` 等字符，见 [官方服务配置](https://docs.docker.com/reference/compose-file/services/#env_file)。不要先对真实服务执行下面的示例域名命令。
-
-## 在目标服务器初始化
-
-解压目录内运行（宿主机需要 Node；也可用下面容器方式）：
+首次运行时提供实际域名和允许注册的邮箱。Windows PowerShell、macOS 和 Linux 可使用同一命令。
 
 ```bash
-node deploy/init.mjs --url https://YOUR_DOMAIN --emails owner@example.com,friend@example.com
+node deploy/up.mjs --url https://renewal.example.com --emails "owner@example.com,friend@example.com"
 ```
 
-只有 Docker 的 Linux 服务器也可运行：
-
-```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace node:22-bookworm-slim node deploy/init.mjs --url https://YOUR_DOMAIN --emails owner@example.com,friend@example.com
-```
-
-把占位域名和邮箱替换为实际值。脚本生成四个私密配置文件，不打印密钥且拒绝覆盖：
+首次运行生成以下四个配置文件，提示填写 SMTP 并退出，此时容器尚未启动。已有文件会保留。若配置只剩部分文件，请从同一次部署的备份恢复缺失文件。
 
 - `deploy/cloud.env`：独立数据库连接、vault/session/cron 随机密钥、邀请名单，以及待填写的邮件和模型配置。
 - `deploy/scheduler.env`：调度器需要的 cron 密钥，与应用一致。
 - `deploy/.secrets/db_password`：PostgreSQL 初始化密码。
 - `deploy/site.env`：HTTPS 入口域名。
 
-这些文件已在 Git 和 Docker 构建上下文中排除。限制服务器文件访问，只在目标主机/部署平台保存，不要发到聊天或提交仓库。Compose secret 的文件挂载方式见 [Docker 官方说明](https://docs.docker.com/compose/how-tos/use-secrets/)；宿主机仍须妥善保护原文件。
+这些文件已在 Git 和 Docker 构建上下文中排除。请限制文件访问，仅在目标主机和加密备份中保存。 [Docker Compose secret 文件挂载](https://docs.docker.com/compose/how-tos/use-secrets/)
 
-编辑 `deploy/cloud.env`，逐行写入实际值，**不加引号、不跨行**：
+编辑 `deploy/cloud.env`，使用 `KEY=value`，每项一行，值使用原文。密码里的 `$`、`#` 和 `=` 可以直接填写。
 
 | 变量 | 本次分享配置 |
 | --- | --- |
 | `AUTH_APP_URL` | 最终访问的 HTTPS 来源，必须与发给朋友的域名一致 |
 | `AUTH_ALLOWED_EMAILS` | 你和朋友的实际邮箱，英文逗号分隔，不支持通配符 |
-| `AUTH_MAIL_FROM` / `AUTH_SMTP_HOST` / `AUTH_SMTP_PORT` / `AUTH_SMTP_USER` / `AUTH_SMTP_PASSWORD` | 可沿用已验证的 SMTP 路线；授权码放在这里，需在目标云环境验证发送与收件 |
-| `LLM_PROVIDER` | 当前中转站一般选择 `compatible` |
-| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 填入你希望给朋友默认使用的中转站配置，仅进入云端运行环境 |
-| `VOICE_STT_MODEL` / `VOICE_TTS_MODEL` | 中转站实际支持的语音模型；空值会沿用文本模型名，文本模型不一定支持音频 |
+| `AUTH_MAIL_FROM` / `AUTH_SMTP_HOST` / `AUTH_SMTP_PORT` / `AUTH_SMTP_USER` / `AUTH_SMTP_PASSWORD` | 填写发件地址、SMTP 主机、端口、账号和授权码。默认端口为 `465` |
+| `LLM_PROVIDER` / `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 可选共享模型。兼容 OpenAI 的中转站通常使用 `LLM_PROVIDER=compatible`。使用个人 Key 时可将默认模型凭据留空 |
+| `VOICE_STT_MODEL` / `VOICE_TTS_MODEL` | 可选语音模型。留空时沿用文本模型名，语音能力取决于网关及模型支持 |
 
-你当前保存在个人网页设置中的 Key 属于自己的账号 vault，不会自动成为朋友默认值。共享默认值需要显式配置为云端 `LLM_*`。朋友在设置页保存自己的配置后，优先使用自己的 Key；未配置时回落到你的服务端默认值。双方密钥不会作为配置明文返回给浏览器。
+每位受邀用户验证邮箱并登录后，在设置页保存自己的供应商、模型和 Key。已配置的个人 Key 优先使用。只有显式设置共享模型时，未设置个人 Key 的账号才可使用共享模型，费用由共享 Key 的所有者承担。
 
-默认中转站的请求费用记在你的账户上。应用现有用量统计是估算展示，没有按朋友强制扣费/限额能力；先在中转站创建单独的演示 Key，并按供应商支持设置预算/额度。启用的主动消息、群聊、入梦、提炼和语音也可能产生模型费用。
-
-不要改成 `AUTH_MODE=local-email` 或内存仓库。部署启动入口会检查邀请名单、生产数据库、邮件、默认模型和密钥准备度，缺少必填项就退出。邮件默认采用 SMTP，也可改用现有 HTTP 邮件网关。此检查只验证配置，不代表远程服务真实可用。
-
-## 启动、验证和更新
+填写邮件配置后，用同一个入口启动。首次构建需要从镜像仓库和 npm 下载镜像及依赖。
 
 ```bash
-docker compose -f deploy/compose.yaml config --quiet
-docker compose -f deploy/compose.yaml up -d --build
-docker compose -f deploy/compose.yaml ps
+node deploy/up.mjs
 ```
 
-启动顺序为数据库健康检查 → 全部版本迁移完成 → 应用 HTTP 健康检查 → 后台调度与 HTTPS 入口。使用 [Compose 官方依赖条件](https://docs.docker.com/compose/how-tos/startup-order/)。未发布数据库端口；应用仅映射宿主机 `127.0.0.1:3300`，公网走 Caddy 443。HTTP 健康检查仅确认登录页可响应，不能替代数据库/模型验收。
+入口检查现有域名、邀请名单、数据库和密钥配置，以及密码认证所需的邮件设置。邮件默认使用 SMTP，也兼容既有 HTTPS 邮件网关。新增账号由受邀用户通过网页登录页注册并完成邮箱验证。应用保留 `AUTH_MODE=password` 和 PostgreSQL 持久化。
+
+## 查看状态和更新
+
+启动顺序为数据库健康检查 → 全部版本迁移完成 → 应用 HTTP 健康检查 → 后台调度与 HTTPS 入口。数据库端口仅在 Compose 网络内使用，应用绑定宿主机 `127.0.0.1:3300`，公网通过 Caddy 的 HTTPS 入口访问。Compose 默认项目名为 `renewal-share`，同一 Docker 环境请使用同一个部署目录和配置更新服务。 [Compose 启动依赖条件](https://docs.docker.com/compose/how-tos/startup-order/)
 
 首次发链接前，在目标环境依次核验：
 
 1. HTTPS 页面、注册邮件、验证登录、密码恢复及退出。
 2. 两个受邀账号各建人物和聊天，确认互相看不到数据；未受邀邮箱被拒绝。
-3. 默认中转站真实回复、个人 Key 覆盖与删除后的默认回落、模型错误提示。
+3. 个人 Key 的连接测试和真实回复。配置了共享模型时，检查个人 Key 的优先级以及删除后是否回落到共享模型。
 4. 私聊/群聊、记忆、入梦、导入导出、语音及主动开关；离开网页后观察后台任务。
 5. 重启应用后数据仍在，并实际演练数据库备份恢复。
 
-查看状态可用 `docker compose -f deploy/compose.yaml logs --tail 50 app scheduler https`。日志不可分享原始用户内容或密钥；避免直接输出 `docker compose config` 全文，以免打印运行配置。
+运行 `docker compose -f deploy/compose.yaml ps` 查看状态，或用 `docker compose -f deploy/compose.yaml logs --tail 50 app scheduler https` 排查问题。`docker compose config` 全文及应用日志可能包含私密信息。
 
-修改邀请邮箱、模型等配置后，运行：
+修改邀请邮箱、模型等配置后，重新运行 `node deploy/up.mjs`，Compose 会更新配置已变化的服务。
+
+版本升级前先备份数据库，再解包更新部署源码并保留原有配置。运行 `node deploy/up.mjs`，检查迁移、应用和调度器均正常。`docker compose down` 保留命名数据卷，**添加 `-v` 会删除持久数据**。
+
+## 从开发仓库生成和校验部署包
+
+在完整开发仓库根目录运行。
 
 ```bash
-docker compose -f deploy/compose.yaml up -d --force-recreate app scheduler
+npm run cloud:package
+npm run cloud:verify
 ```
 
-迁移升级前先备份数据库；更新源码后重新运行 `up -d --build`，检查迁移、应用和调度器均正常。`docker compose down` 保留命名数据卷；**带 `-v` 会删除持久数据，勿用于普通更新**。本包不会自动将生产库导回本地。
+开发产物仍为 `dist/renewal-cloud.tar.gz`。正式发布时指定 `package.json` 中的版本号。
+
+```bash
+npm run cloud:package -- --version 0.4.0
+node scripts/verify-cloud-package.mjs --version 0.4.0
+```
+
+上述发布命令生成 `dist/renewal-web-0.4.0.tar.gz` 和同名 `.sha256` 文件，格式为 `<sha256>  <basename>`。下载后可在支持 GNU `sha256sum` 的系统上运行 `sha256sum -c renewal-web-0.4.0.tar.gz.sha256` 核对文件。
+
+归档包含 Web 源码、迁移、Compose 配置及 `MANIFEST.json` 文件哈希。打包使用明确的源码范围并检查常见密钥，排除 `.env`、`deploy/*.env`、数据库、用户 vault、日志、`node_modules` 和小程序测试配置。校验命令需要开发依赖，会在临时目录验证归档、以受控 Docker 替身检查启动流程，并执行 Webpack 生产构建和匿名访问检查。
 
 ## 备份
 
@@ -108,6 +102,4 @@ docker compose -f deploy/compose.yaml exec -T db pg_dump -U renewal -d renewal -
 
 另行保管部署配置，特别是 `USER_KEY_VAULT_SECRET`；只备份数据库不足以恢复用户保存的 API Key。不要重新运行初始化脚本替换现有数据库密码或加密主密钥。恢复应先在隔离环境验证，再安排生产维护窗口。
 
-## 本轮验证边界
-
-本机没有 Docker，不能宣称镜像、Linux 容器、自动证书或云端联调已经通过。准备阶段验证配置生成/拒绝覆盖、认证访问限制与撤销、调度真实 HTTP 契约及脱敏、源码包边界与隔离生产构建；具体结果以仓库 `docs/MVP_STATUS.md` 为准。选好云服务后还需完成本节前面的目标环境验收，才能给朋友可用的链接。
+目标环境验收需覆盖 Docker 镜像构建、数据库迁移、SMTP 收件、Caddy 证书与 HTTPS 访问。

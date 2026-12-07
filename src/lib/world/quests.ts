@@ -39,7 +39,7 @@ export const QUEST_CATEGORIES: { id: "all" | QuestCategory; label: string }[] = 
 ];
 
 export const RELIC_LANDMARKS = [
-  { key: "clockTower", name: "中央巨钟", hint: "走到旧城环中央广场，点击调查停在十二点的巨钟。" },
+  { key: "clockTower", name: "中央巨钟", hint: "走到旧城环中央广场，点击调查悬在广场中央的古铜巨钟。" },
   { key: "carriage", name: "断轨滞留车厢", hint: "前往旧城环北侧断轨月台，调查停在铁轨上的旧车厢。" },
   { key: "yellowDoor", name: "孤零零的黄门", hint: "前往旧城环东侧候车亭，调查那扇推开只有砖墙的黄门。" },
   { key: "deadScreen", name: "残亮显示屏", hint: "前往旧城环西北角灰烬地，调查还亮着几个像素的旧显示屏。" }

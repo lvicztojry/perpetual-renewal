@@ -44,6 +44,14 @@ type RelationshipObjectFormProps = {
   onSubmit: () => void;
 };
 
+const personalityPresets = ["温柔克制", "嘴硬心软", "沉稳倾听", "俏皮松弛", "直接利落", "念旧细腻"];
+
+function appendPersonalityTag(current: string, tag: string): string {
+  const parts = current.split(/[、,，\s]+/).map((item) => item.trim()).filter(Boolean);
+  if (parts.includes(tag)) return current;
+  return [...parts, tag].join("、");
+}
+
 const relationshipKindOrder: RelationshipKind[] = [
   "CUSTOM",
   "REAL_PERSON_SUBSTITUTE",
@@ -291,8 +299,8 @@ export function RelationshipObjectForm({
 
         <section className="panel">
           <div className="panel-title">
-            <h2>对象</h2>
-            <span className="pill">API 保存</span>
+            <h2>{mode === "create" ? "先写下 TA 的轮廓" : "人物资料"}</h2>
+            <span className="pill">随时可改</span>
           </div>
           <div className="form-grid">
             <label className="field" data-guide="person-name">
@@ -300,6 +308,7 @@ export function RelationshipObjectForm({
               <input
                 disabled={disabledOrSaving}
                 onChange={(event) => onChange({ ...form, name: event.target.value })}
+                placeholder="想呼唤的名字"
                 value={form.name}
               />
             </label>
@@ -335,6 +344,19 @@ export function RelationshipObjectForm({
                 value={form.personalityText}
               />
             </label>
+            <div className="personality-presets" aria-label="性格灵感词">
+              {personalityPresets.map((tag) => (
+                <button
+                  key={tag}
+                  className="preset-chip"
+                  disabled={disabledOrSaving}
+                  onClick={() => onChange({ ...form, personalityText: appendPersonalityTag(form.personalityText, tag) })}
+                  type="button"
+                >
+                  + {tag}
+                </button>
+              ))}
+            </div>
             <label className="field">
               <span>语气</span>
               <input
@@ -343,6 +365,9 @@ export function RelationshipObjectForm({
                 value={form.speakingStyle}
               />
             </label>
+            <details className="advanced-fields" open={mode === "edit"}>
+              <summary>更多设定（背景、禁区、沉浸与主动回响）</summary>
+              <div className="form-grid advanced-fields-body">
             <label className="field">
               <span>背景</span>
               <textarea
@@ -476,6 +501,8 @@ export function RelationshipObjectForm({
                 ? `当前节奏：${formatFrequencyLabel(form)}`
                 : "当前关系不会生成主动回响草稿"}
             </div>
+              </div>
+            </details>
             <button className="primary-button wide" data-guide="person-submit" disabled={disabledOrSaving} type="submit">
               <Check size={17} />
               {isSaving ? savingLabel : saveTitle}

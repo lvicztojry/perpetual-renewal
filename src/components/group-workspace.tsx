@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type FormEvent, type SetStateAction } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type SetStateAction } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BookHeart, MessageCircle, Plus, Send, Settings, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, BookHeart, MessageCircle, Plus, Send, Settings, Users, X } from "lucide-react";
 import type { GroupAction, GroupMember, GroupMessage, GroupResult, GroupState, GroupSummary } from "@/lib/groups/types";
 import type { CompanionProfile } from "@/lib/renewal/types";
 import { RenewalEmblem } from "./renewal-emblem";
@@ -321,6 +321,20 @@ export function GroupWorkspace({ groupId, userId }: { groupId?: string; userId?:
     void send(delivery); composer.current?.focus();
   }
 
+  function handleGroupKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.currentTarget.form?.requestSubmit();
+  }
+
+  function scrollToLatestGroup() {
+    const node = log.current;
+    if (!node) return;
+    follow.current = true;
+    setAtLatest(true);
+    node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+  }
+
   async function proactive(manual = false) {
     if (!current.current || editLock.current || outstanding.current || typing || replyFailure || document.visibilityState !== "visible") return;
     const token = epoch.current;
@@ -402,7 +416,20 @@ export function GroupWorkspace({ groupId, userId }: { groupId?: string; userId?:
       {inbox.state === "offline" && <p className={styles.notice} role="status">未读状态暂时未能同步，恢复连接后会继续。</p>}
       {group ? <>
         <div className={styles.conversation} aria-label="群聊天记录" data-guide="group-log" ref={log} onScroll={() => { const node = log.current; if (node) { const latest = node.scrollHeight - node.scrollTop - node.clientHeight < 100; follow.current = latest; setAtLatest(latest); } }}>
-          {!messages.length && <div className={styles.empty}><MessageCircle size={32} /><h3>人已到齐，话从这里开始</h3><p>说声你好，或 @ 一位成员。</p></div>}
+          {!messages.length && (
+            <div className={styles.empty}>
+              <MessageCircle size={32} />
+              <h3>人已到齐，话从这里开始</h3>
+              <p>说声你好，或 @ 一位成员。</p>
+              <div className={styles.starterChips} aria-label="群聊开场建议">
+                {["大家最近都在忙些什么？", "今天有点累，来这里坐一会儿。", "随便聊聊吧，谁先说都行。"].map((prompt) => (
+                  <button key={prompt} type="button" className={styles.starterChip} onClick={() => { setText(prompt); composer.current?.focus(); }}>
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <ol className={styles.messages}>{messages.map((message, index) => {
             const delivery = deliveries.find((item) => item.message.clientId === message.clientId && item.status !== "sent");
             const timestamp = messageDates[index];
@@ -415,9 +442,16 @@ export function GroupWorkspace({ groupId, userId }: { groupId?: string; userId?:
                 {delivery?.status === "sending" && <span role="status">发送中</span>}{delivery?.status === "failed" && <span className={styles.deliveryError} role="alert">{delivery.error}<button className={styles.secondary} disabled={busy} onClick={() => void send(delivery)}>重试发送</button></span>}</div>
             </li></Fragment>;
           })}</ol>
-          <div role="status" className={styles.typing}>{typing ? `${person(typing)} 正在输入…` : ""}</div>
+          <div role="status" className={styles.typing}>
+            {typing ? <span className={styles.typingPill}><span className={styles.typingDots} aria-hidden="true"><i /><i /><i /></span>{person(typing)} 正在输入…</span> : ""}
+          </div>
           {replyFailure && <button className={styles.secondary} disabled={busy} onClick={() => { const plan = replyFailure; setReplyFailure(null); setError(""); void runPlan(plan); }}>重试剩余回复</button>}
         </div>
+        {!atLatest && messages.length > 0 && (
+          <button type="button" className={styles.scrollLatestBtn} onClick={scrollToLatestGroup}>
+            <ArrowDown size={14} /> 回到最新
+          </button>
+        )}
         <form className={styles.composer} onSubmit={submitMessage}>
           <div className={`${styles.row} ${styles.composerActions}`}><button ref={mentionButton} data-guide="group-mention" type="button" className={styles.secondary} aria-expanded={mentionOpen} aria-controls="group-mention-members" onClick={() => setMentionOpen(!mentionOpen)}>＠ 选择成员</button><button type="button" data-guide="group-invite" className={styles.secondary} disabled={busy || Boolean(typing)} onClick={() => void proactive(true)}>邀请主动发言</button></div>
           {mentionOpen && <fieldset ref={mentionChoices} id="group-mention-members" className={styles.mentions} onKeyDown={(event) => {
@@ -425,8 +459,8 @@ export function GroupWorkspace({ groupId, userId }: { groupId?: string; userId?:
             else if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "checkbox") { event.preventDefault(); event.target.click(); }
           }}><legend>本条消息邀请谁回应</legend>{group.members.map((member) => <label key={member.companionId} className={styles.check}><input type="checkbox" checked={mentions.includes(member.companionId)} onChange={() => setMentions(toggle(mentions, member.companionId))} />@{person(member.companionId)}</label>)}<button type="button" className={styles.secondary} onClick={() => { setMentionOpen(false); composer.current?.focus(); }}>完成选择</button></fieldset>}
           {mentions.length > 0 && <p className={styles.hint}>邀请：{mentions.map((id) => `@${person(id)}`).join(" ")}</p>}
-          <label className={styles.srOnly} htmlFor="group-message">群聊消息</label><textarea ref={composer} data-guide="group-input" id="group-message" value={text} maxLength={8000} rows={2} placeholder="说点什么，让灯下热闹起来…" onChange={(event) => setText(event.target.value)} disabled={busy} />
-          <div className={`${styles.row} ${styles.sendRow}`}><small>新消息会打断尚未开始的旧回复。</small><button type="submit" data-guide="group-send" className={styles.primary} disabled={busy || !text.trim()}><Send size={16} /> 发送</button></div>
+          <label className={styles.srOnly} htmlFor="group-message">群聊消息</label><textarea ref={composer} data-guide="group-input" id="group-message" value={text} maxLength={8000} rows={2} placeholder="说点什么，让灯下热闹起来…" onChange={(event) => setText(event.target.value)} onKeyDown={handleGroupKeyDown} disabled={busy} />
+          <div className={`${styles.row} ${styles.sendRow}`}><small>Enter 发送 · Shift+Enter 换行 · 新消息会打断未开始的旧回复</small><button type="submit" data-guide="group-send" className={styles.primary} disabled={busy || !text.trim()}><Send size={16} /> 发送</button></div>
         </form>
       </> : !loading && <div className={styles.empty}><Users size={44} /><h3>{groupId ? "暂时无法进入这场相聚" : "空一张桌，等故人来"}</h3><p>{groupId ? "请重新读取，或从列表选择其他群聊。" : "选择已有群聊，或邀请人物创建新的群聊。"}</p></div>}
     </section>

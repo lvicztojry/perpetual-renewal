@@ -2,14 +2,15 @@ import { generateWorldReply, validateActorAction, worldMemoryText } from "./gene
 import type { MemoryRecord } from "@/lib/renewal/types";
 import { publicWorld, newWorldShell, type WorldRepository } from "./repository";
 import { createWorldRepository } from "./repository";
-import { WorldError, applyAction, applyActorAction, conflict, createInitialWorld, missing, normalizeWorld, parseLocalActorIntent, type WorldAction } from "./rules";
-import { randomUUID } from "node:crypto";
+import { WorldError, applyAction, applyActorAction, awardCoopWeaponClear, conflict, createInitialWorld, missing, normalizeWorld, parseLocalActorIntent, type WorldAction } from "./rules";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { StoredWorld, WorldAbilityId, WorldTalkTurn } from "./types";
 import { isWorldAbility } from "./types";
 import { AREA_BOUNDS, MAX_PATH_STEPS } from "./atlas";
 import { deriveCompanionTraits, isCompanionTrait } from "./traits";
 import { vignetteById } from "./vignettes";
 import { failure, integer, list, object, revision, text } from "./validation";
+import { WEAPON_DUEL_TRIAL_ID } from "./zodiac-games";
 
 const TALK_LEASE_MS = 90_000;
 /** Grid bounds derive from the area registry, so a bigger map needs no edit here. */
@@ -41,6 +42,11 @@ export class WorldService {
       relationshipKind: p.relationshipKind,
       customKind: p.customKind
     }));
+  }
+
+  /** The co-op route verifies the authenticated seat and the room's winning duel first. */
+  async claimCoopWeaponClear(userId: string) {
+    await this.repository.mutate(userId, world => ({ world: { ...world, ...awardCoopWeaponClear(normalizeWorld(world)) } }));
   }
 
   /**
@@ -77,6 +83,9 @@ export class WorldService {
           resolvedAction = { ...action, companionId: person.id, companionName: person.name, companionTrait: profile.primary };
         } else {
           resolvedAction = { kind: "zodiac:start", gameId: action.gameId };
+        }
+        if (action.gameId === WEAPON_DUEL_TRIAL_ID) {
+          resolvedAction.weaponSeed = randomBytes(4).readUInt32LE();
         }
       }
       const next = applyAction(normalizeWorld(world), resolvedAction) as StoredWorld;

@@ -65,14 +65,16 @@ const formatSize = bytes => {
   return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`;
 };
 
-/** 下载块：直链、发布页、或说明如何获取，不渲染死链。 */
-function renderDownload(platform) {
+/** 下载块：应用入口、下载直链、发布页或获取说明。 */
+function renderDownload(platform, { openWebApp = false } = {}) {
   const file = fill(platform.file);
   const target = resolveDownload(platform);
   const meta = [platform.requirement, formatSize(platform.size)].filter(Boolean).map(esc);
   let action;
   if (target.direct) {
-    action = `<a class="btn download__action" href="${esc(target.href)}" download rel="noopener">下载 ${esc(platform.label)}</a>`;
+    action = openWebApp
+      ? `<a class="btn download__action" href="${esc(target.href)}" rel="noopener">打开网页版</a>`
+      : `<a class="btn download__action" href="${esc(target.href)}" download rel="noopener">下载 ${esc(platform.label)}</a>`;
   } else if (target.href) {
     action = `<a class="btn download__action" href="${esc(target.href)}" rel="noopener">前往发布页</a>`;
   } else {
@@ -88,7 +90,7 @@ function renderDownload(platform) {
         <article class="download">
           <div>
             <h3 class="download__name">${esc(platform.label)}</h3>
-            <p class="download__meta">${meta.map(item => `<span>${item}</span>`).join("")}</p>
+            ${meta.length ? `<p class="download__meta">${meta.map(item => `<span>${item}</span>`).join("")}</p>` : ""}
             ${file ? `<p class="download__file">${esc(file)}</p>` : ""}
             ${checksum}
             ${note}
@@ -136,11 +138,18 @@ const peopleHtml = config.people
 const downloads = ["windows", "android"]
   .map(key => config.downloads[key])
   .filter(Boolean)
-  .map(renderDownload)
+  .map(platform => renderDownload(platform))
   .join("");
 
-const webAccess = config.downloads.web
-  ? `<div class="web-access">${renderDownload(config.downloads.web)}</div>`
+const web = config.downloads.web;
+const webPackage = web?.package;
+const webPackageCard = webPackage?.url
+  ? renderDownload({ ...webPackage, label: "Web 自托管部署包（tar.gz）" })
+  : "";
+const webAccess = web
+  ? `<div class="web-access">${web.url
+      ? renderDownload({ label: web.label, url: web.url }, { openWebApp: true })
+      : renderDownload(web)}${webPackageCard}</div>`
   : "";
 
 const olderHtml = older.length
@@ -372,7 +381,7 @@ const html = `<!doctype html>
     <div class="wrap">
       <div class="section__head">
         <h2>下载 ${esc(nativeVersion)}</h2>
-        <p class="section__note">Windows 与 Android 测试安装包</p>
+        <p class="section__note">Windows 与 Android 测试安装包${webPackageCard ? " · Web 自托管部署包" : ""}</p>
       </div>
       <p class="notice">${esc(fill(config.downloadNotice))}</p>
       <div class="downloads">${downloads}

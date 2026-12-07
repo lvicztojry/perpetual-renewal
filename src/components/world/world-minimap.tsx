@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { tileAt, type TileKind } from "@/lib/world/maps";
 import { areaOf } from "@/lib/world/atlas";
 import { anchorsOf } from "@/lib/world/anchors";
+import { poisInArea } from "@/lib/world/exploration";
 import type { WorldState } from "@/lib/world/types";
 import { isTileRevealed } from "./world-fog";
 
@@ -27,12 +28,16 @@ export function WorldMinimap({
   world,
   templateId,
   fog,
+  collectedPoiIds,
+  storyWaypoint,
   onOpenMap,
   className
 }: {
   world: WorldState;
   templateId: string;
   fog?: Set<string>;
+  collectedPoiIds?: string[];
+  storyWaypoint?: { x: number; y: number; label: string } | null;
   onOpenMap: () => void;
   className?: string;
 }) {
@@ -104,11 +109,48 @@ export function WorldMinimap({
       ctx.fill();
     }
 
+    // Uncollected Exploration POIs on minimap radar (cyan = End-Land Shard, gold = Chest/Puzzle)
+    const doneSet = new Set(collectedPoiIds ?? []);
+    for (const poi of poisInArea(templateId)) {
+      if (doneSet.has(poi.id)) continue;
+      if (poi.x < camX || poi.x >= camX + spanX || poi.y < camY || poi.y >= camY + spanY) continue;
+      if (isCrimson && fog && !isTileRevealed(fog, poi.x, poi.y)) continue;
+      const mx = offX + (poi.x - camX + 0.5) * cell;
+      const my = offY + (poi.y - camY + 0.5) * cell;
+      ctx.fillStyle = poi.kind === "shard" ? "#79e2c4" : poi.kind === "puzzle" ? "#ff9e5e" : "#ffd66b";
+      ctx.fillRect(Math.round(mx - 1.5), Math.round(my - 1.5), 3, 3);
+    }
+
     // Companions in current room
     for (const actor of world.actors.filter(a => a.roomId === world.roomId)) {
       if (actor.x < camX || actor.x >= camX + spanX || actor.y < camY || actor.y >= camY + spanY) continue;
       ctx.fillStyle = "#e8a8b0";
       ctx.fillRect(offX + (actor.x - camX) * cell, offY + (actor.y - camY) * cell, Math.max(3, cell), Math.max(3, cell));
+    }
+
+    // Genshin-style golden ◆ quest marker on minimap (clamped to radar edge if off-window)
+    if (storyWaypoint) {
+      const rawX = offX + (storyWaypoint.x - camX + 0.5) * cell;
+      const rawY = offY + (storyWaypoint.y - camY + 0.5) * cell;
+      const gx = Math.max(6, Math.min(w - 6, rawX));
+      const gy = Math.max(6, Math.min(h - 6, rawY));
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 215, 90, 0.35)";
+      ctx.beginPath();
+      ctx.arc(gx, gy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffe074";
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 4);
+      ctx.lineTo(gx + 4, gy);
+      ctx.lineTo(gx, gy + 4);
+      ctx.lineTo(gx - 4, gy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#20170a";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Player marker
@@ -122,7 +164,7 @@ export function WorldMinimap({
     ctx.beginPath();
     ctx.arc(px, py, 2.5, 0, Math.PI * 2);
     ctx.fill();
-  }, [fog, templateId, world]);
+  }, [collectedPoiIds, fog, storyWaypoint, templateId, world]);
 
   return (
     <button
