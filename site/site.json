@@ -2,7 +2,7 @@
   "url": "https://perpetual-renewal.netlify.app",
   "repo": "https://github.com/lvicztojry/perpetual-renewal",
   "version": "0.4.0",
-  "downloadNotice": "测试版 {{version}} 已开放下载。探索青龙舆图，在酉鸡的三拍玻璃房里单机练习，或与好友分工合作。安装版可连接同一个 Web 服务，也可下载网页版自托管部署包。",
+  "downloadNotice": "测试版 {{version}} 已开放下载。从 0.2.0 升级，可以走进像素终焉之地，探索青龙舆图、参与阵营支线、布置家园，也能和想见的人共处，或与好友跨端挑战《兵器牌》。下方更新日志按主题汇总。",
   "downloads": {
     "windows": {
       "label": "Windows",
@@ -22,17 +22,15 @@
     },
     "web": {
       "label": "网页版",
-      "requirement": "电脑运行应用，手机连同一 Wi-Fi 后访问电脑的局域网地址，两端登录同一个账号",
-      "note": "暂时未部署到公网，仅支持局域网内试用。",
-      "offlineLabel": "仅局域网",
       "url": "",
       "package": {
-        "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-web-0.4.0.tar.gz",
-        "file": "renewal-web-0.4.0.tar.gz",
-        "size": 8720872,
-        "sha256": "178d918401d40554a72a4ecc28a6502c784154a730e8ba4b7d9c3dfc37dbc6c9",
-        "requirement": "自有主机 · Node.js、Docker Engine 和 Docker Compose 2.30.0 及以上 · HTTPS 域名和可用的 80、443 端口。",
-        "note": "解压后按包内 README 初始化并填写 SMTP，之后运行 node deploy/up.mjs 启动。PostgreSQL 由部署包提供，模型 Key 由用户在设置页配置。"
+        "label": "Web 一键启动包（tar.gz）",
+        "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-web-local-0.4.0-windows-x64.tar.gz",
+        "file": "renewal-web-local-0.4.0-windows-x64.tar.gz",
+        "size": 162827206,
+        "sha256": "5cf3ed113975d215743b78247ce35e126e92c784f809b163f9f4d4698566827b",
+        "requirement": "Windows x64 · 浏览器打开本机应用",
+        "note": "解压到英文路径（例如 D:\\Renewal）后，双击 Start-Renewal.cmd。首次运行会自动建库，账号和聊天保存在解压目录。"
       }
     }
   },

@@ -1,17 +1,17 @@
 # 项目当前状态
 
-更新：2026-12-08。本文件是唯一的当前能力、任务状态、部署和验收入口。历史原文见 [MVP_STATUS_HISTORY.md](MVP_STATUS_HISTORY.md)，任务定义见 [TASKBOOK.md](TASKBOOK.md)，验证方法见 [QA.md](QA.md)。0.4.0 包含新版《兵器牌》、安装版 HTTPS 联机和 Web 自托管包。
+更新：2026-12-08。本文件是唯一的当前能力、任务状态、部署和验收入口。历史原文见 [MVP_STATUS_HISTORY.md](MVP_STATUS_HISTORY.md)，任务定义见 [TASKBOOK.md](TASKBOOK.md)，验证方法见 [QA.md](QA.md)。[0.4.0 版本总览](DEVELOPMENT_LOG.md) 按从 0.2.0 升级整理。
 
 ## 当前结论
 
 应用版本：`0.4.0`。当前持续开发范围为 Web、Windows、Android，三端共用核心规则与界面。macOS、iOS、微信暂停扩展。介绍站与聊天应用分别构建、分别部署。
 
-公开下载版本：`0.4.0`。Windows x64、Android ARM64 和 Web 自托管包已在 GitHub 公开测试发行。介绍站的下载配置使用该发行的链接和校验值。
+公开下载版本：`0.4.0`。Windows x64、Android ARM64 安装包与 Web 一键启动包均已在 GitHub 公开测试发行。一键启动方法见 [WEB_PORTABLE.md](WEB_PORTABLE.md)。
 
 | 对象 | 当前进度 | 已核实的边界 |
 | --- | --- | --- |
 | 介绍站 | 已部署 Netlify：[公开介绍站](https://perpetual-renewal.netlify.app/) | 只展示项目、更新记录和下载入口，不运行聊天 API、账号或数据库 |
-| 应用 Web | 可本机及同 Wi-Fi 试用，公开 tar.gz 支持自托管 | 自托管服务由部署者运行，可供三端使用同一个 HTTPS 联机房间 |
+| 应用 Web | Windows x64 一键启动包内置数据库与本机收件箱。开发仓库仍提供同 Wi-Fi 试用方式 | 一键启动包在本机监听，资料保存在解压目录。跨端联机需使用同一 HTTPS 服务 |
 | Windows | 0.4.0 x64 安装包已公开，原生程序在 HTTPS 联机房间建房并出牌 | 安装向导及 Windows 旧版覆盖仍待实测，安装包未做 Authenticode 签名 |
 | Android | 0.4.0 ARM64 原签名安装包已公开。API 36 模拟器覆盖升级后加入 Windows 房间并完成三拍 | 一加 Ace 3 / ColorOS 16 和真实语音仍待实机复验 |
 | 账号互通 | 同一 Web 服务的浏览器间共用服务端账号数据 | 原生客户端账号和加密数据各自保存在设备，尚无自动跨设备同步 |
@@ -64,6 +64,12 @@
 | 后续新功能 | planned | 待用户指定工作包；保留 Taskbook 中原有队列 |
 
 ## 验收记录
+
+### Web 一键启动包（2026-12-08）
+
+- Windows x64 在含空格的目录全新解压，从 `Start-Renewal.cmd` 启动。Edge 验证了注册、本地收件箱验证、登录、创建人物、发送消息、重启后读取聊天以及重设密码。模型走内置测试回复，真实模型由用户在设置页配置。
+- 中文目录测试触发内置 PostgreSQL 编码限制。启动程序提示使用英文路径，下载说明与包内 README 均给出示例。
+- GitHub 核对了一键启动包的大小与 SHA-256。发布页正文与开发日志使用同一份 0.4.0 更新说明。
 
 ### 兵器牌与三端联机 0.4.0（2026-12-08）
 

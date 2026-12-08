@@ -43,12 +43,20 @@ const copy: Record<Mode, { title: string; description: string; submit: string }>
   }
 };
 
+const portableInboxInstructions: Partial<Record<Mode, string>> = {
+  login: "首次使用请先注册。提交注册或找回密码申请后，请在本地收件箱中打开相应链接。",
+  register: "提交注册后，请在本地收件箱中打开验证链接。验证邮箱后即可登录。",
+  forgot: "请填写注册时使用的邮箱。提交后，请在本地收件箱中查找重置密码的链接。"
+};
+
 export function LoginForm({
   allowLocalEmail = false,
-  initialMode
+  initialMode,
+  portableInboxUrl
 }: {
   allowLocalEmail?: boolean;
   initialMode?: Exclude<Mode, "local">;
+  portableInboxUrl?: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode ?? (allowLocalEmail ? "local" : "login"));
@@ -286,6 +294,13 @@ export function LoginForm({
             </div>
           </form>
         )}
+
+        {portableInboxUrl && portableInboxInstructions[mode] ? (
+          <div className="form-grid">
+            <p>{portableInboxInstructions[mode]}</p>
+            <a className="text-button" href={portableInboxUrl} target="_blank" rel="noopener noreferrer">打开本地收件箱</a>
+          </div>
+        ) : null}
 
         {!needsToken && status !== "success" ? (
           <nav className={styles.authLinks} aria-label="账号操作">

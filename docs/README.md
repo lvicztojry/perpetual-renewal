@@ -18,6 +18,7 @@
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 协作规则、模块边界、验证与交接要求 |
 | [SITE.md](SITE.md) / [site/site.json](../site/site.json) | 介绍站操作流程 / 站点与下载配置单源 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) / [LOCAL_CLIENTS.md](LOCAL_CLIENTS.md) | 应用服务部署 / 本地客户端构建、数据与更新规则 |
+| [WEB_PORTABLE.md](WEB_PORTABLE.md) | Windows x64 本机网页版一键启动、数据与构建 |
 | [PRD.md](PRD.md) / [ARCHITECTURE.md](ARCHITECTURE.md) 等专题 | 产品与技术设计、长期契约；不代替当前状态 |
 | [MVP_STATUS_HISTORY.md](MVP_STATUS_HISTORY.md) | 历史状态与验收证据；不作为当前已通过结论 |
 | [TASKBOOK_HISTORY.md](TASKBOOK_HISTORY.md) / [QA_HISTORY.md](QA_HISTORY.md) / [RELEASE_HANDOFF_HISTORY.md](RELEASE_HANDOFF_HISTORY.md) | 整理前的任务定义、详细用例和交接原文；编号与历史证据保留 |

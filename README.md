@@ -11,7 +11,7 @@
 | 需要做什么 | 入口 |
 | --- | --- |
 | 了解项目、获取 Windows / Android 测试安装包 | 介绍站与 GitHub Releases；数据及更新限制见 [LOCAL_CLIENTS.md](docs/LOCAL_CLIENTS.md) |
-| 在电脑运行 Web 应用 | 根目录「启动生生不息.bat」，或按下文开发步骤启动 |
+| 在 Windows 电脑运行网页版 | 解压 Web 一键启动版后双击 `Start-Renewal.cmd`，见 [WEB_PORTABLE.md](docs/WEB_PORTABLE.md)。从仓库开发可用根目录「启动生生不息.bat」 |
 | 手机与电脑同 Wi-Fi 试用 Web | 「局域网启动生生不息.bat」，步骤见 [LAN_TRIAL.md](docs/LAN_TRIAL.md) |
 | 配置模型、邮件和数据库 | 网站设置页管理个人模型；服务配置见 [DEPLOYMENT.md](docs/DEPLOYMENT.md) 和 [.env.example](.env.example) |
 | 修改/部署介绍站 | [SITE.md](docs/SITE.md)，与聊天应用分开构建 |

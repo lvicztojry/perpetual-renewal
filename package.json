@@ -9,6 +9,7 @@
     "native:package": "node scripts/prepare-native.mjs",
     "qa:native": "npm run release:check && node tests/native-local-storage.mjs && node tests/native-release-policy.mjs && node tests/native-local-browser.mjs",
     "cloud:package": "node scripts/prepare-cloud.mjs",
+    "web:portable": "node scripts/prepare-portable-web.mjs",
     "cloud:verify": "npm run qa:cloud && npm run cloud:package && node scripts/verify-cloud-package.mjs",
     "qa:cloud": "node tests/cloud-sharing.mjs && node tests/auth-backend.mjs",
     "mini:prepare": "node scripts/prepare-miniprogram.mjs",

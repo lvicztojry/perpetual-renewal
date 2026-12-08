@@ -1,13 +1,22 @@
 import { AuthError } from "./errors";
 
+function portableMailEnabled(appUrl: string, endpointUrl: string) {
+  return process.env.RENEWAL_PORTABLE_LOCAL === "1" &&
+    /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(appUrl) &&
+    /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/mail$/.test(endpointUrl);
+}
+
 function configuration() {
   try {
-    const app = new URL(process.env.AUTH_APP_URL || "");
+    const appUrl = process.env.AUTH_APP_URL || "";
+    const endpointUrl = process.env.AUTH_MAIL_API_URL || "";
+    const app = new URL(appUrl);
     const local = process.env.NODE_ENV !== "production";
+    const transport = process.env.AUTH_MAIL_TRANSPORT || (endpointUrl ? "http" : "smtp");
+    const portable = transport === "http" && portableMailEnabled(appUrl, endpointUrl);
     const from = process.env.AUTH_MAIL_FROM?.trim();
-    if ((app.protocol !== "https:" && !(local && app.protocol === "http:")) ||
+    if ((app.protocol !== "https:" && !((local || portable) && app.protocol === "http:")) ||
         app.username || app.password || !from || /[\r\n]/.test(from)) throw new Error();
-    const transport = process.env.AUTH_MAIL_TRANSPORT || (process.env.AUTH_MAIL_API_URL ? "http" : "smtp");
     if (transport === "smtp") {
       const host = process.env.AUTH_SMTP_HOST?.trim();
       const port = Number(process.env.AUTH_SMTP_PORT || "465");
@@ -16,12 +25,23 @@ function configuration() {
       return { transport, app, from, host, port, user: process.env.AUTH_SMTP_USER, password: process.env.AUTH_SMTP_PASSWORD } as const;
     }
     if (transport !== "http") throw new Error();
-    const endpoint = new URL(process.env.AUTH_MAIL_API_URL || "");
-    if ((endpoint.protocol !== "https:" && !(local && endpoint.protocol === "http:")) ||
+    const endpoint = new URL(endpointUrl);
+    if ((endpoint.protocol !== "https:" && !((local || portable) && endpoint.protocol === "http:")) ||
         endpoint.username || endpoint.password || !process.env.AUTH_MAIL_API_KEY?.trim()) throw new Error();
-    return { transport, endpoint, app, key: process.env.AUTH_MAIL_API_KEY, from } as const;
+    const inboxUrl = portable ? `${endpoint.origin}/` : undefined;
+    return { transport, endpoint, app, key: process.env.AUTH_MAIL_API_KEY, from, inboxUrl } as const;
   } catch {
     throw new AuthError("邮件服务暂不可用，请稍后重试。", 503);
+  }
+}
+
+export function getPortableInboxUrl() {
+  if (process.env.RENEWAL_PORTABLE_LOCAL !== "1") return undefined;
+  try {
+    const config = configuration();
+    return config.transport === "http" ? config.inboxUrl : undefined;
+  } catch {
+    return undefined;
   }
 }
 

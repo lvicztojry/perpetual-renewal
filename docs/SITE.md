@@ -66,7 +66,7 @@ npm run netlify -- status <site-id-or-name>
 
 1. 在 `src/lib/release-notes.json` 顶部新增一条记录，同步 `native/package.json` 的版本号；
 2. 运行 `npm run release:notes`，更新 `docs/DEVELOPMENT_LOG.md`；
-3. 构建原生安装包、校验值和版本化 Web 自托管包，操作见 [发布与交接](RELEASE_HANDOFF.md)；
+3. 构建原生安装包、校验值和版本化 Web 一键启动包，操作见 [发布与交接](RELEASE_HANDOFF.md)；
 4. 推送发行源码后运行 `npm run release:publish -- --with-web --target <提交 SHA>`。脚本将三个包上传到同一 Release 草稿，核对 GitHub 返回的大小和 SHA-256 后公开预发布；
 5. 把脚本确认的下载地址、文件字节数和 SHA-256 填入 `site/site.json`，同时更新公开 `version`；
 6. 重新部署站点（`npm run site:build` 会校验版本一致性）。
@@ -75,21 +75,22 @@ npm run netlify -- status <site-id-or-name>
 
 Windows 和 Android 有 `url` 时使用直链。只配置 `file` 时显示「前往发布页」，指向 GitHub Releases 列表。两者都为空时显示 `offlineLabel`，默认文案为「暂未公开」。
 
-## 配置网页版入口与自托管包
+## 配置网页版入口与一键启动包
 
 `downloads.web.url` 接受已部署且可公开访问的应用 HTTPS 地址。配置后，按钮显示「打开网页版」，点击后进入应用。字段留空时，卡片使用 `downloads.web.requirement`、`note` 和 `offlineLabel` 展示局域网使用说明。根级 `url` 继续记录 Netlify 介绍站地址。
 
-网页版自托管部署包在实际公开并核对后，填写 `downloads.web.package`：
+Web 一键启动包实际公开并核对后，填写 `downloads.web.package`。
 
 | 字段 | 填写内容 |
 | --- | --- |
-| `url` | 与站点公开版本对应的 `tar.gz` 下载直链。留空时隐藏部署包卡片。 |
+| `url` | 与站点公开版本对应的 `tar.gz` 下载直链。留空时隐藏启动包卡片。 |
+| `label` | 网页下载按钮与卡片标题。 |
 | `file` | 实际文件名，可用 `{{version}}` 引用站点公开版本。 |
 | `size` | 文件字节数，页面自动换算显示。 |
 | `sha256` | 实际文件的 SHA-256。 |
-| `requirement`、`note` | 自托管前置条件和配置说明，按随包部署指南维护。 |
+| `requirement`、`note` | 支持的系统与启动说明，按随包指南维护。 |
 
-部署包卡片可和公开应用入口或局域网说明同时显示。按随包 `docs/CLOUD_SHARING.md` 部署，并在 `npm run site:build` 后核对 `site/dist/index.html` 中的按钮与元数据。
+启动方法见 [WEB_PORTABLE.md](WEB_PORTABLE.md)。运行 `npm run site:build` 后核对 `site/dist/index.html` 中的按钮与元数据。
 
 ## 发行与运行边界
 

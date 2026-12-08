@@ -1,4 +1,5 @@
 import { LoginForm } from "@/components/login-form";
+import { getPortableInboxUrl } from "@/lib/auth/mail";
 import { isLocalEmailAuthEnabled } from "@/lib/auth/session";
 
 export default async function LoginPage({
@@ -9,5 +10,6 @@ export default async function LoginPage({
   const { mode } = await searchParams;
   const initialMode = mode === "password" ? "login" : mode === "forgot" ? "forgot"
     : mode === "register" ? "register" : undefined;
-  return <LoginForm key={initialMode ?? "default"} allowLocalEmail={isLocalEmailAuthEnabled()} initialMode={initialMode} />;
+  return <LoginForm key={initialMode ?? "default"} allowLocalEmail={isLocalEmailAuthEnabled()}
+    initialMode={initialMode} portableInboxUrl={getPortableInboxUrl()} />;
 }

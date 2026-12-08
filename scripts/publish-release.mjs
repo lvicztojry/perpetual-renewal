@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * 把 dist/installers 下的安装包发布到 GitHub Releases。
+ * 发布原生安装包、可选的 Web 一键启动包，以及应用共用的版本说明。
  * 从 git credential helper 取 token，不落盘、不打印。
  * 用法：node scripts/publish-release.mjs [--tag v0.3.0] [--target <commit>] [--with-web] [--dry-run]
  */
@@ -56,7 +56,7 @@ async function api(path, options = {}) {
 const files = {
   windows: join(installerDir, `renewal-${version}-windows-x64-setup.exe`),
   android: join(installerDir, `renewal-${version}-arm64.apk`),
-  ...(withWeb ? { web: join(root, `dist/renewal-web-${version}.tar.gz`) } : {})
+  ...(withWeb ? { web: join(root, `dist/renewal-web-local-${version}-windows-x64.tar.gz`) } : {})
 };
 
 for (const [platform, file] of Object.entries(files)) {
@@ -77,17 +77,27 @@ for (const [platform, digest] of Object.entries(checksums)) {
   }
 }
 
+const notes = readJson("src/lib/release-notes.json").find(entry => entry.version === version);
+if (!notes) throw new Error(`缺少 ${version} 的版本说明`);
 const body = [
-  `生生不息 ${version} 测试版。`,
+  `## ${notes.title}`,
+  "",
+  ...notes.sections.flatMap(section => [
+    `### ${section.title}`,
+    "",
+    ...section.items.map(item => `- ${item}`),
+    ""
+  ]),
+  "## 下载与校验",
   "",
   "| 平台 | 文件 | SHA-256 |",
   "| --- | --- | --- |",
   `| Windows x64 | \`renewal-${version}-windows-x64-setup.exe\` | \`${checksums.windows}\` |`,
   `| Android ARM64 | \`renewal-${version}-arm64.apk\` | \`${checksums.android}\` |`,
   ...(withWeb ? [
-    `| Web 自托管 | \`${basename(files.web)}\` | \`${checksums.web}\` |`,
+    `| Web 一键启动（Windows x64） | \`${basename(files.web)}\` | \`${checksums.web}\` |`,
     "",
-    "Web 自托管包解压后按 README 配置部署环境，再用包内脚本启动。"
+    "Web 一键启动包解压后双击 `Start-Renewal.cmd`，浏览器会打开本机应用。"
   ] : []),
   "",
   "当前仍是测试版本；升级前建议创建客户端内部备份，并另行导出需要保留的资料。内部备份仍在本设备，不等于完整账号的外部备份或跨设备迁移。",
@@ -156,15 +166,16 @@ for (const [platform, file] of Object.entries(files)) {
   console.log(`已上传 ${platform}: ${asset.name} ${(asset.size / 1048576).toFixed(1)}MB`);
 }
 
-if (release.draft) {
+if (release.draft || release.body !== body) {
   release = await api(`/repos/${slug}/releases/${release.id}`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ draft: false, prerelease: true })
+    body: JSON.stringify({ body, ...(release.draft ? { draft: false, prerelease: true } : {}) })
   });
 }
 
 const published = await api(`/repos/${slug}/releases/${release.id}`);
+if (published.body !== body) throw new Error("GitHub 版本说明回读不一致");
 for (const [platform, file] of Object.entries(files)) {
   const asset = published.assets.find(item => item.name === basename(file));
   verifyAsset(asset, platform, file);

@@ -144,12 +144,12 @@ const downloads = ["windows", "android"]
 const web = config.downloads.web;
 const webPackage = web?.package;
 const webPackageCard = webPackage?.url
-  ? renderDownload({ ...webPackage, label: "Web 自托管部署包（tar.gz）" })
+  ? renderDownload({ label: "Web 启动包（tar.gz）", ...webPackage })
   : "";
 const webAccess = web
   ? `<div class="web-access">${web.url
       ? renderDownload({ label: web.label, url: web.url }, { openWebApp: true })
-      : renderDownload(web)}${webPackageCard}</div>`
+      : webPackageCard ? "" : renderDownload(web)}${webPackageCard}</div>`
   : "";
 
 const olderHtml = older.length
@@ -368,9 +368,9 @@ const html = `<!doctype html>
         <p class="section__note">几件实际会影响你使用方式的事。</p>
       </div>
       <ul class="facts">
-        <li><strong>局域网网页版</strong>在电脑上运行。手机连接同一 Wi-Fi 后，可在浏览器访问电脑的局域网地址，并用同一个 Web 账号继续使用。</li>
+        <li><strong>Web 一键启动版</strong>解压后在 Windows 电脑上双击运行。浏览器打开本机应用，账号和聊天保存在解压目录。</li>
         <li><strong>Windows 与 Android 客户端</strong>安装后可独立运行。账号、聊天、记忆与加密备份保存在各自设备，用密码与恢复码管理。</li>
-        <li><strong>自备模型与免费语音</strong>：可以在设置页填入自己的模型 API Key，或在本地部署时配置服务端默认模型；语音支持免费的微软 Edge 朗读、设备离线朗读与系统语音输入，也支持按需配置独立转写模型。</li>
+        <li><strong>自备模型与免费语音</strong>可以在设置页填入自己的模型 API Key。语音支持免费的微软 Edge 朗读、设备离线朗读与系统语音输入，也支持按需配置独立转写模型。</li>
         <li><strong>聊天、群聊、场景与记忆</strong>：支持从已有聊天记录提炼创建人物、多人逐条接话的群聊以及共同场景；记忆按知情范围检索，私聊与场景片段均需显式确认或授权才会进入共享记忆。</li>
         <li><strong>数据归你</strong>：支持资料 JSON 导出与设备内部备份恢复，两者都不等于完整账号跨设备迁移；删除账号会一并清理对应的人物与聊天记录。</li>
       </ul>
@@ -381,7 +381,7 @@ const html = `<!doctype html>
     <div class="wrap">
       <div class="section__head">
         <h2>下载 ${esc(nativeVersion)}</h2>
-        <p class="section__note">Windows 与 Android 测试安装包${webPackageCard ? " · Web 自托管部署包" : ""}</p>
+        <p class="section__note">Windows 与 Android 测试安装包${webPackageCard ? " · Web 一键启动包" : ""}</p>
       </div>
       <p class="notice">${esc(fill(config.downloadNotice))}</p>
       <div class="downloads">${downloads}
