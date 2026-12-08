@@ -1,0 +1,45 @@
+{
+  "url": "https://perpetual-renewal.netlify.app",
+  "repo": "https://github.com/lvicztojry/perpetual-renewal",
+  "version": "0.4.0",
+  "downloadNotice": "测试版 {{version}} 已开放下载。从 0.2.0 升级，可以走进像素终焉之地，探索青龙舆图、参与阵营支线、布置家园，也能和想见的人共处，或与好友跨端挑战《兵器牌》。下方更新日志按主题汇总。",
+  "downloads": {
+    "windows": {
+      "label": "Windows",
+      "requirement": "Windows 10 及以上 · x64",
+      "file": "renewal-0.4.0-windows-x64-setup.exe",
+      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-0.4.0-windows-x64-setup.exe",
+      "size": 13123517,
+      "sha256": "29e6ec7d51d64edcbdb536878da53ce4d82e47d626b2629cf51a1abd7e7d42d9"
+    },
+    "android": {
+      "label": "Android",
+      "requirement": "Android 8 及以上 · ARM64",
+      "file": "renewal-0.4.0-arm64.apk",
+      "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-0.4.0-arm64.apk",
+      "size": 31751671,
+      "sha256": "41df61a7123ccf8a1d447a6bcb706163b447bc46ac629133b3656468b1ac5535"
+    },
+    "web": {
+      "label": "网页版",
+      "url": "",
+      "package": {
+        "label": "Web 一键启动包（tar.gz）",
+        "url": "https://github.com/lvicztojry/perpetual-renewal/releases/download/v0.4.0/renewal-web-local-0.4.0-windows-x64.tar.gz",
+        "file": "renewal-web-local-0.4.0-windows-x64.tar.gz",
+        "size": 162827206,
+        "sha256": "5cf3ed113975d215743b78247ce35e126e92c784f809b163f9f4d4698566827b",
+        "requirement": "Windows x64 · 浏览器打开本机应用",
+        "note": "解压到英文路径（例如 D:\\Renewal）后，双击 Start-Renewal.cmd。首次运行会自动建库，账号和聊天保存在解压目录。"
+      }
+    }
+  },
+  "people": [
+    { "name": "林晚", "age": 25, "tagline": "会关心人，也会吐槽的姐姐型朋友" },
+    { "name": "唐小满", "age": 19, "tagline": "总能发现点想分享的东西" },
+    { "name": "许闻", "age": 24, "tagline": "聊到兴趣会话多的研究生" },
+    { "name": "叶岑", "age": 22, "tagline": "有主见，愿意认真和你商量" },
+    { "name": "赵川", "age": 21, "tagline": "接得住梗，认真起来也靠得住" },
+    { "name": "陈序", "age": 20, "tagline": "慢热，熟悉后有点冷幽默" }
+  ]
+}
